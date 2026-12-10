@@ -257,9 +257,12 @@
           + '<tr class="tot"><td>Precio que ve el cliente</td><td>' + (tooFar() ? 'A consultar' : eur(shown) + ' + IVA') + '</td></tr></table>';
       }
       if (st.cat) {
-        var c = st.cat, ok = tierOf(c.sfc) === st.size, rf = '<small>Ref. catastral ' + c.ref + '</small>';
-        catMsg(ok ? 'Según el Catastro: <b>' + fm(c.sfc) + ' m² construidos</b> · ' + c.uso + (c.lbl !== 'Inmueble' ? ' · ' + c.lbl : '') + rf
-          : 'Has elegido ' + SIZES[st.size] + ', pero según el Catastro son <b>' + fm(c.sfc) + ' m²</b> (' + SIZES[tierOf(c.sfc)] + '). Al confirmar el pedido, el precio se ajusta a la superficie del Catastro.' + rf, ok ? '' : 'warn');
+        /* Avisos si lo elegido a mano no coincide con el Catastro: superficie (cambia el precio) y tipo (vivienda frente a local) */
+        var c = st.cat, badS = tierOf(c.sfc) !== st.size, badT = (st.tipo === 'local') === c.res, w = [];
+        if (badT) w.push('Has elegido ' + TIPO_L[st.tipo] + ', pero en el Catastro figura como ' + c.uso.toLowerCase() + '. Revisa que la referencia sea la de tu inmueble.');
+        if (badS) w.push('Has elegido ' + SIZES[st.size] + ', pero según el Catastro corresponde ' + SIZES[tierOf(c.sfc)] + '. Al confirmar el pedido, el precio se ajusta a la superficie del Catastro.');
+        catMsg('Según el Catastro: <b>' + fm(c.sfc) + ' m² construidos</b> · ' + c.uso + (c.lbl !== 'Inmueble' ? ' · ' + c.lbl : '')
+          + w.map(function (x) { return '<span class="cat-w">' + x + '</span>'; }).join('') + '<small>Ref. catastral ' + c.ref + '</small>', w.length ? 'warn' : '');
       }
       var on = $('#o-note'); if (on) on.textContent = !st.loc ? 'Indica la dirección para cerrar el precio.' : consult() ? 'Te respondemos con un presupuesto a medida.' : 'Precio cerrado, desplazamiento incluido.';
       var ctx = $('#pk-ctx');
@@ -394,7 +397,7 @@
     function catMsg(html, cls) { if (!catRes) return; catRes.className = 'cat-res' + (cls ? ' ' + cls : ''); catRes.innerHTML = html || ''; catRes.hidden = !html; }
     function dropCat() { cseq++; st.cat = null; catUnits = []; if (catBox) { catBox.hidden = true; catSel.innerHTML = ''; } catMsg(''); if (catQ) catQ.value = ''; }
     function catApply(u, casaLike) {
-      st.cat = { ref: u.ref, sfc: u.sfc, uso: cUso(u.uso), lbl: cLabel(u) };
+      st.cat = { ref: u.ref, sfc: u.sfc, uso: cUso(u.uso), lbl: cLabel(u), res: /residen/i.test(u.uso) };
       st.size = tierOf(u.sfc);
       st.tipo = /residen/i.test(u.uso) ? (casaLike ? 'casa' : 'piso') : 'local';
       render();
