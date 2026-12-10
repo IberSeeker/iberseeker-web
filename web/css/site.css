@@ -414,7 +414,7 @@ main { padding-top: 0; }
 .cat-go { display: none; width: 100%; margin-top: 10px; padding: 11px 14px; border: 0; border-radius: 10px; background: var(--green); color: var(--ivory); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .cat-go b { float: right; font-weight: 600; color: var(--gold-soft); }
 @media (max-width: 899px) { .cat-go { display: block; } }
-.pk-ctx { scroll-margin-top: 96px; }
+.pk-ctx, .home-q { scroll-margin-top: 96px; }
 .cat-ref-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 13.5px; color: var(--green); text-decoration: none; cursor: pointer; text-align: left; }
 .cat-ref-btn u { text-underline-offset: 3px; }
 .cat-ref-btn span { color: var(--muted); display: block; margin-top: 2px; font-size: 12.5px; }
@@ -676,3 +676,56 @@ main { padding-top: 0; }
 .extras li.soon-x { opacity: 1; }
 .extras li.soon-x .stepper { display: none; }
 .extras li.soon-x b, .extras li.soon-x p { opacity: .55; }
+
+/* Ficha del inmueble (prueba 10/12) */
+.fx-q { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; max-width: 980px; }
+@media (min-width: 900px) { .fx-q { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 28px; } .fx-or { padding-top: 40px; } }
+.fx-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; margin: 0; min-width: 0; }
+.fx-col .cat-ref-f input { width: 100%; }
+.fx-col .cat-ref-f { margin-top: 0; }
+.fx-or { display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+.fx-wrap > .cat-res { margin-top: 16px; }
+.fx { position: relative; margin-top: 28px; max-width: 980px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: clamp(20px, 3vw, 34px); display: grid; gap: 22px; }
+.fx-h { display: grid; gap: 6px; }
+.fx-h h2 { font-family: var(--display); font-weight: 500; font-size: clamp(28px, 4vw, 42px); line-height: 1.05; margin: 4px 0 0; }
+.fx-h p { margin: 0; color: var(--muted); }
+.fx-logo, .fx-print { display: none; }
+.fx-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 0; }
+.fx-grid > div { background: var(--card); padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
+@media (min-width: 520px) { .fx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 860px) { .fx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.fx-grid dt { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.fx-grid dd { margin: 0; font-size: 16px; }
+.fx-grid dd b { font-weight: 600; color: var(--green); font-size: 20px; }
+.fx-grid dd small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.fx-ref { font-variant-numeric: tabular-nums; letter-spacing: .01em; white-space: nowrap; font-size: 15px; }
+.fx-copy { display: block; width: max-content; margin-top: 6px; font: inherit; font-size: 12px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: none; cursor: pointer; color: var(--green); }
+.fx-act { display: flex; flex-wrap: wrap; gap: 10px; }
+.fx-act .btn { padding: 12px 18px; }
+.fx-docs h3 { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.fx-docs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.fx-docs li { display: grid; gap: 2px; font-size: 15px; }
+.fx-docs a { color: var(--green); font-weight: 600; text-underline-offset: 3px; }
+.fx-docs small { font-size: 12.5px; color: var(--muted); }
+.fx-hook, .fx-cta { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: 12px; }
+.fx-hook { background: rgba(168, 137, 95, .13); }
+.fx-cta { background: var(--green); color: var(--ivory); }
+.fx-hook p, .fx-cta p { margin: 0; max-width: 62ch; font-size: 14.5px; line-height: 1.5; }
+.fx-hook .btn, .fx-cta .btn { padding: 12px 20px; }
+.fx-ask { margin-top: 36px; max-width: 980px; }
+.fx-ask h2 { font-family: var(--display); font-weight: 500; font-size: clamp(26px, 3.4vw, 36px); margin: 0 0 14px; }
+.fx-ask ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.fx-ask li { padding: 12px 14px; border-left: 3px solid var(--gold); background: var(--card); border-radius: 0 6px 6px 0; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.fx-ask li b { color: var(--ink); }
+.fx-ask a { color: var(--green); text-underline-offset: 3px; }
+.fx-src { margin-top: 26px; max-width: 980px; }
+@media print {
+  .top, .menu, .menu-close, .foot, .mbar, .phead, .fx-q, #fx-msg, .fx-act, .fx-docs, .fx-hook, .fx-cta, .fx-ask, .fx-src, .fx-copy { display: none !important; }
+  body { background: #fff; }
+  .view { padding-top: 0 !important; animation: none !important; }
+  .fx { border: 0; padding: 0; margin: 0; max-width: none; }
+  .fx-logo { display: block; position: absolute; top: 0; right: 0; width: 110px; height: auto; }
+  .fx-h { padding-right: 130px; }
+  .fx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fx-print { display: block; margin: 0; font-size: 10px; color: #555; }
+}

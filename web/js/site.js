@@ -262,7 +262,7 @@
         if (badT) w.push('Has elegido ' + TIPO_L[st.tipo] + ', pero en el Catastro figura como ' + c.uso.toLowerCase() + '. Revisa que la referencia sea la de tu inmueble.');
         if (badS) w.push('Has elegido ' + SIZES[st.size] + ', pero según el Catastro corresponde ' + SIZES[tierOf(c.sfc)] + '. Al confirmar el pedido, el precio se ajusta a la superficie del Catastro.');
         catMsg('Según el Catastro: <b>' + fm(c.sfc) + ' m² construidos</b> · ' + c.uso + (c.lbl !== 'Inmueble' ? ' · ' + c.lbl : '')
-          + w.map(function (x) { return '<span class="cat-w">' + x + '</span>'; }).join('') + '<small>Ref. catastral ' + c.ref + '</small>'
+          + w.map(function (x) { return '<span class="cat-w">' + x + '</span>'; }).join('') + '<small>Ref. catastral ' + c.ref + ' · <a href="/ficha?ref=' + c.ref + '">Ficha completa del inmueble</a></small>'
           + '<button type="button" class="cat-go">' + (st.loc ? 'Listo: tus precios ya están calculados.' : 'Listo: precios calculados con esta superficie.') + ' <b>Ver precios ↓</b></button>', w.length ? 'warn' : '');
       }
       var on = $('#o-note'); if (on) on.textContent = !st.loc ? 'Indica la dirección para cerrar el precio.' : consult() ? 'Te respondemos con un presupuesto a medida.' : 'Precio cerrado, desplazamiento incluido.';
@@ -410,8 +410,12 @@
       keep.sort(function (a, b) { return cmp(a.bq, b.bq) || cmp(a.es, b.es) || cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); });
       catUnits = keep; catUnits.casaLike = !r.dh || nRes === 1;
       if (keep.length === 1) { catBox.hidden = true; catApply(keep[0], catUnits.casaLike); return; }
-      catSel.innerHTML = '<option value="">Elige planta y puerta (' + keep.length + ' en este portal)</option>'
-        + keep.map(function (u, i) { return '<option value="' + i + '">' + cLabel(u) + ' · ' + cUso(u.uso) + ' · ' + fm(u.sfc) + ' m²</option>'; }).join('');
+      /* Agrupado por bloque, escalera y planta: en portales grandes la lista se recorre mucho mejor */
+      var groups = [], last = null;
+      keep.forEach(function (u, i) { var k = [u.bq, u.es, u.pt].join('|'); if (k !== last) { groups.push({ l: [u.bq ? 'Bloque ' + u.bq : '', u.es ? 'Esc. ' + u.es : '', cPlanta(u.pt) ? 'Planta ' + cPlanta(u.pt) : ''].filter(Boolean).join(' · ') || 'Inmuebles', o: [] }); last = k; } groups[groups.length - 1].o.push(i); });
+      catSel.innerHTML = '<option value="">Elige planta y puerta (' + keep.length + ' en este portal)</option>' + groups.map(function (g) {
+        return '<optgroup label="' + g.l + '">' + g.o.map(function (i) { var u = keep[i]; return '<option value="' + i + '">' + (u.pu ? 'Puerta ' + u.pu : cPlanta(u.pt) || 'Inmueble') + ' · ' + cUso(u.uso) + ' · ' + fm(u.sfc) + ' m²</option>'; }).join('') + '</optgroup>';
+      }).join('');
       catBox.hidden = false; catMsg('');
     }
     function catFind(it) {
@@ -472,6 +476,9 @@
       });
       var refBtn = $('#cat-ref-btn'), refF = $('#cat-ref-f'), refQ = $('#cat-ref-q');
       refBtn.addEventListener('click', function () { var o = refF.hidden; refF.hidden = !o; refBtn.setAttribute('aria-expanded', String(o)); if (o) refQ.focus(); });
+      /* Desde la ficha del inmueble: /packs?ref=… abre la ayuda y busca la referencia */
+      var preRef = (location.search.match(/[?&]ref=([0-9A-Za-z]{20})\b/) || [])[1];
+      if (preRef) setTimeout(function () { openBtn.click(); refF.hidden = false; refBtn.setAttribute('aria-expanded', 'true'); refQ.value = preRef.toUpperCase(); refF.dispatchEvent(new Event('submit', { cancelable: true })); }, 0);
       refF.addEventListener('submit', function (e) {
         e.preventDefault();
         var ref = refQ.value.toUpperCase().replace(/[^0-9A-Z]/g, ''), my = ++cseq;
