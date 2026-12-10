@@ -22,8 +22,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/cormorant-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=18">
-<script src="/js/site.js?v=18" defer></script>
+<link rel="stylesheet" href="/css/site.css?v=19">
+<script src="/js/site.js?v=19" defer></script>
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"href_matches":"/"},"eagerness":"moderate"}]}</script>
 </head>
 <body data-page="packs">
@@ -80,6 +80,33 @@
   </div>
   <div class="wrap" style="padding-bottom: 96px">
     <div class="home-q">
+      <div class="loc" id="ubicacion">
+        <div class="loc-side">
+          <span class="loc-k">Dirección</span>
+          <div class="loc-search">
+            <input id="loc-q" type="search" inputmode="search" autocomplete="off" placeholder="Calle y número, o municipio" aria-label="Dirección del inmueble" aria-controls="loc-sug" aria-expanded="false">
+            <ul id="loc-sug" class="loc-sug" role="listbox" hidden></ul>
+          </div>
+          <p class="loc-res" id="loc-res" aria-live="polite">También puedes tocar el mapa.</p>
+          <div class="cat" id="cat" hidden>
+            <label class="loc-k" for="cat-sel">¿Cuál es tu inmueble?</label>
+            <select id="cat-sel"></select>
+          </div>
+          <p class="cat-res" id="cat-res" aria-live="polite" hidden></p>
+          <div class="cat-ref">
+            <button type="button" class="cat-ref-btn" id="cat-ref-btn" aria-expanded="false" aria-controls="cat-ref-f">¿Tienes la referencia catastral? <span>Viene en el recibo del IBI</span></button>
+            <form class="cat-ref-f" id="cat-ref-f" hidden>
+              <input id="cat-ref-q" type="text" autocomplete="off" spellcheck="false" maxlength="24" placeholder="20 letras y números" aria-label="Referencia catastral">
+              <button type="submit" class="btn">Buscar</button>
+            </form>
+          </div>
+          <p class="loc-note">Direcciones y mapa: <a href="https://www.cartociudad.es" target="_blank" rel="noopener">CartoCiudad</a> · © Instituto Geográfico Nacional. Superficies: <a href="https://www.sedecatastro.gob.es" target="_blank" rel="noopener">Dirección General del Catastro</a>.</p>
+        </div>
+        <div class="loc-map">
+          <svg id="loc-svg" viewBox="-76 -86 134 148" role="img" aria-label="Mapa de la Comunidad de Madrid: toca para marcar la vivienda"></svg>
+          <span class="loc-tip" id="loc-tip" hidden></span>
+        </div>
+      </div>
       <div class="size" role="group" aria-label="Tipo de vivienda">
         <span>Tipo</span>
         <button class="chip" type="button" data-tipo="piso" aria-pressed="true">Piso</button>
@@ -94,21 +121,6 @@
         <button class="chip" type="button" data-size="3" aria-pressed="false">300–500 m²</button>
         <button class="chip" type="button" data-size="4" aria-pressed="false">Más de 500 m²*</button>
         <small class="q-help size-note">* Precio cerrado hasta 750 m². Si es más grande, consúltanos.</small>
-      </div>
-      <div class="loc" id="ubicacion">
-        <div class="loc-side">
-          <span class="loc-k">Dirección</span>
-          <div class="loc-search">
-            <input id="loc-q" type="search" inputmode="search" autocomplete="off" placeholder="Calle y número, o municipio" aria-label="Dirección del inmueble" aria-controls="loc-sug" aria-expanded="false">
-            <ul id="loc-sug" class="loc-sug" role="listbox" hidden></ul>
-          </div>
-          <p class="loc-res" id="loc-res" aria-live="polite">También puedes tocar el mapa.</p>
-          <p class="loc-note">Direcciones y mapa: <a href="https://www.cartociudad.es" target="_blank" rel="noopener">CartoCiudad</a> · © Instituto Geográfico Nacional.</p>
-        </div>
-        <div class="loc-map">
-          <svg id="loc-svg" viewBox="-76 -86 134 148" role="img" aria-label="Mapa de la Comunidad de Madrid: toca para marcar la vivienda"></svg>
-          <span class="loc-tip" id="loc-tip" hidden></span>
-        </div>
       </div>
     </div>
     <p class="pk-ctx" id="pk-ctx" aria-live="polite">Precios en Madrid capital. Escribe la dirección para ver tu precio cerrado.</p>
@@ -172,7 +184,8 @@
     <details class="bases" id="bases">
       <summary>Bases y condiciones</summary>
       <ol>
-        <li><b>Precios.</b> Sin IVA. Dependen del tipo de vivienda, de la superficie construida que figura en el catastro y de la ubicación del inmueble. Precio cerrado hasta 750 m²; en viviendas más grandes, presupuesto a medida.</li>
+        <li><b>Precios.</b> Sin IVA. Dependen del tipo de vivienda, de la superficie construida que figura en el Catastro para la referencia catastral del inmueble y de su ubicación. Precio cerrado hasta 750 m²; en viviendas más grandes, presupuesto a medida.</li>
+        <li><b>Superficie.</b> Si eliges la superficie a mano y al confirmar el pedido no coincide con la del Catastro, te avisamos del precio correcto antes de la sesión y puedes cancelar sin coste.</li>
         <li><b>Desplazamiento.</b> Incluido en el precio. Trabajamos en Madrid y alrededores; para otras zonas, consúltanos.</li>
         <li><b>Fotos.</b> De 25 a 60, según el pack y la superficie de la vivienda. Si quieres más, se añaden como extra.</li>
         <li><b>Vuelos con dron.</b> El vuelo se reserva con al menos 7 días de antelación, porque la normativa obliga a comunicarlo. Haremos todo lo posible por volar: si el tiempo no acompaña, lo reprogramamos sin coste. Solo en el caso excepcional de que el espacio aéreo no permita volar, el Élite se cobra al precio del Integral de su tramo y el dron contratado como extra no se cobra.</li>
