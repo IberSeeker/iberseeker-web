@@ -262,7 +262,8 @@
         if (badT) w.push('Has elegido ' + TIPO_L[st.tipo] + ', pero en el Catastro figura como ' + c.uso.toLowerCase() + '. Revisa que la referencia sea la de tu inmueble.');
         if (badS) w.push('Has elegido ' + SIZES[st.size] + ', pero según el Catastro corresponde ' + SIZES[tierOf(c.sfc)] + '. Al confirmar el pedido, el precio se ajusta a la superficie del Catastro.');
         catMsg('Según el Catastro: <b>' + fm(c.sfc) + ' m² construidos</b> · ' + c.uso + (c.lbl !== 'Inmueble' ? ' · ' + c.lbl : '')
-          + w.map(function (x) { return '<span class="cat-w">' + x + '</span>'; }).join('') + '<small>Ref. catastral ' + c.ref + '</small>', w.length ? 'warn' : '');
+          + w.map(function (x) { return '<span class="cat-w">' + x + '</span>'; }).join('') + '<small>Ref. catastral ' + c.ref + '</small>'
+          + '<button type="button" class="cat-go">' + (st.loc ? 'Listo: tus precios ya están calculados.' : 'Listo: precios calculados con esta superficie.') + ' <b>Ver precios ↓</b></button>', w.length ? 'warn' : '');
       }
       var on = $('#o-note'); if (on) on.textContent = !st.loc ? 'Indica la dirección para cerrar el precio.' : consult() ? 'Te respondemos con un presupuesto a medida.' : 'Precio cerrado, desplazamiento incluido.';
       var ctx = $('#pk-ctx');
@@ -447,6 +448,8 @@
     });
     /* Ayuda «¿No sabes cuántos metros tiene según el Catastro?» */
     if (panel) {
+      /* Punto 4: en el móvil los packs quedan fuera de la pantalla; el botón lleva a los precios */
+      catRes.addEventListener('click', function (e) { if (e.target.closest('.cat-go')) $('#pk-ctx').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
       addrSearch(catQ, $('#cat-sug'), {
         towns: false, none: 'No encontramos esa dirección. Escribe la calle y el número del portal.',
         onWait: function () { catMsg('Buscando…', 'wait'); },
