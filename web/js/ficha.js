@@ -250,4 +250,12 @@
   /* Enlace compartido: /ficha?ref=… */
   var pre = (location.search.match(/[?&]ref=([0-9A-Za-z]{14}(?:[0-9A-Za-z]{6})?)\b/) || [])[1];
   if (pre) { $('#fx-ref').value = pre.toUpperCase(); $('#fx-ref-f').dispatchEvent(new Event('submit', { cancelable: true })); }
+  /* Desde la franja de Inicio: /ficha?q=… (referencia → ficha directa; dirección → sugerencias para elegir el portal) */
+  var qq = (location.search.match(/[?&]q=([^&#]*)/) || [])[1];
+  if (qq && !pre) {
+    qq = decodeURIComponent(qq.replace(/\+/g, ' ')).trim();
+    var asRef = qq.toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (/^[0-9A-Z]{20}$/.test(asRef) || (/^[0-9A-Z]{14}$/.test(asRef) && !/\s/.test(qq))) { $('#fx-ref').value = asRef; $('#fx-ref-f').dispatchEvent(new Event('submit', { cancelable: true })); }
+    else if (qq) { inp.value = qq; inp.focus(); inp.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
 })();

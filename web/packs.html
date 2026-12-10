@@ -22,8 +22,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/cormorant-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=28">
-<script src="/js/site.js?v=28" defer></script>
+<link rel="stylesheet" href="/css/site.css?v=29">
+<script src="/js/site.js?v=29" defer></script>
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"href_matches":"/"},"eagerness":"moderate"}]}</script>
 </head>
 <body data-page="packs">
@@ -50,6 +50,7 @@
       </div>
       <a href="/trabajos" data-nav="trabajos">Nuestros trabajos</a>
       <a href="/packs" data-nav="packs">Packs y precios</a>
+      <a href="/ficha" data-nav="ficha" class="nav-new">Ficha del inmueble</a>
       <a href="/contacto" data-nav="contacto">Contacto</a>
     </nav>
     <button class="burger" type="button" id="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
@@ -65,6 +66,7 @@
     </div>
     <a href="/trabajos">Nuestros trabajos</a>
     <a href="/packs">Packs y precios</a>
+    <a href="/ficha">Ficha del inmueble <small class="m-new">Gratis</small></a>
     <a href="/contacto">Contacto</a>
   </nav>
   <div class="mini"><span>WhatsApp +34 634 32 31 62</span><span>grupo@iberseeker.net</span><span>Madrid</span></div>
@@ -79,57 +81,50 @@
     <p class="lead">Elige un pack, añade los extras que necesites y envíanos el pedido por WhatsApp.</p>
   </div>
   <div class="wrap" style="padding-bottom: 96px">
-    <div class="home-q" id="tu-inmueble">
-      <div class="size" role="group" aria-label="Tipo de inmueble">
-        <span>Tipo</span>
-        <button class="chip" type="button" data-tipo="piso" aria-pressed="true">Piso</button>
-        <button class="chip" type="button" data-tipo="local" aria-pressed="false">Local</button>
-        <button class="chip" type="button" data-tipo="casa" aria-pressed="false">Casa o chalé</button>
-        <small class="q-help" id="tipo-help" hidden>En casas y chalés, el certificado energético tiene otra tarifa.</small>
+    <div class="home-q ti" id="tu-inmueble">
+      <div class="ti-head">
+        <h2 class="ti-h">Tu inmueble</h2>
+        <p class="ti-sub">Escribe la calle y el número, y después elige planta y puerta. Los metros los da el Catastro, así tu precio es exacto.</p>
       </div>
-      <div class="size" role="group" aria-label="Superficie">
-        <span>Superficie <small class="q-help">construida, según catastro</small></span>
-        <button class="chip" type="button" data-size="0" aria-pressed="true">Hasta 90 m²</button>
-        <button class="chip" type="button" data-size="1" aria-pressed="false">90–150 m²</button>
-        <button class="chip" type="button" data-size="2" aria-pressed="false">150–300 m²</button>
-        <button class="chip" type="button" data-size="3" aria-pressed="false">300–500 m²</button>
-        <button class="chip" type="button" data-size="4" aria-pressed="false">Más de 500 m²</button>
-        <small class="q-help size-note" id="size-note" hidden>Precio cerrado hasta 750 m². Si es más grande, consúltanos.</small>
-        <button type="button" class="cat-open" id="cat-open" aria-expanded="false" aria-controls="cat-panel">¿No sabes cuántos metros tiene según el Catastro? <b>Búscalo aquí</b></button>
+      <div class="loc-search">
+        <input id="loc-q" type="search" inputmode="search" autocomplete="off" placeholder="Calle y número" aria-label="Dirección del inmueble: calle y número" aria-controls="loc-sug" aria-expanded="false">
+        <ul id="loc-sug" class="loc-sug" role="listbox" hidden></ul>
       </div>
-      <div class="cat-panel" id="cat-panel" hidden>
-        <p class="cat-intro">Escribe la calle y el número; después eliges escalera, planta y puerta. Te marcamos la superficie que figura en el Catastro.</p>
-        <div class="loc-search">
-          <input id="cat-q" type="search" inputmode="search" autocomplete="off" placeholder="Calle y número del portal" aria-label="Dirección para buscar en el Catastro" aria-controls="cat-sug" aria-expanded="false">
-          <ul id="cat-sug" class="loc-sug" role="listbox" hidden></ul>
-        </div>
-        <div class="cat" id="cat" hidden>
-          <label class="loc-k" for="cat-sel">¿Cuál es tu inmueble?</label>
-          <select id="cat-sel"></select>
-        </div>
-        <p class="cat-res" id="cat-res" aria-live="polite" hidden></p>
-        <div class="cat-ref">
-          <button type="button" class="cat-ref-btn" id="cat-ref-btn" aria-expanded="false" aria-controls="cat-ref-f"><u>¿Tienes la referencia catastral?</u> <span>Viene en el recibo del IBI</span></button>
-          <form class="cat-ref-f" id="cat-ref-f" hidden>
-            <input id="cat-ref-q" type="text" autocomplete="off" spellcheck="false" maxlength="24" placeholder="20 letras y números" aria-label="Referencia catastral">
-            <button type="submit" class="btn">Buscar</button>
-          </form>
-        </div>
-        <p class="loc-note">Datos de la <a href="https://www.sedecatastro.gob.es" target="_blank" rel="noopener">Dirección General del Catastro</a>. Solo los usamos para calcular tu precio.</p>
+      <p class="loc-res" id="loc-res" aria-live="polite"></p>
+      <div class="cat" id="cat" hidden>
+        <label class="loc-k" for="cat-sel">¿Cuál es tu inmueble?</label>
+        <select id="cat-sel"></select>
       </div>
-      <div class="loc" id="ubicacion">
-        <div class="loc-side">
-          <span class="loc-k">Dirección</span>
-          <div class="loc-search">
-            <input id="loc-q" type="search" inputmode="search" autocomplete="off" placeholder="Calle y número, o municipio" aria-label="Dirección del inmueble" aria-controls="loc-sug" aria-expanded="false">
-            <ul id="loc-sug" class="loc-sug" role="listbox" hidden></ul>
-          </div>
-          <p class="loc-res" id="loc-res" aria-live="polite"></p>
-          <p class="loc-note">Direcciones: <a href="https://www.cartociudad.es" target="_blank" rel="noopener">CartoCiudad</a> · © Instituto Geográfico Nacional.</p>
+      <div class="cat-res" id="cat-res" aria-live="polite" hidden></div>
+      <div class="cat-ref" id="cat-ref" hidden>
+        <button type="button" class="cat-ref-btn" id="cat-ref-btn" aria-expanded="false" aria-controls="cat-ref-f"><u>¿No sabes cuál es tu inmueble? Búscalo con la referencia catastral</u> <span>Viene en el recibo del IBI</span></button>
+        <form class="cat-ref-f" id="cat-ref-f" hidden>
+          <input id="cat-ref-q" type="text" autocomplete="off" spellcheck="false" maxlength="24" placeholder="20 letras y números" aria-label="Referencia catastral">
+          <button type="submit" class="btn">Buscar</button>
+        </form>
+      </div>
+      <div class="ti-manual" id="ti-manual" hidden>
+        <span class="ti-mh">Elegir a mano <small>precio orientativo, lo confirmamos con el Catastro antes de la sesión</small></span>
+        <div class="size" role="group" aria-label="Tipo de inmueble">
+          <span>Tipo</span>
+          <button class="chip" type="button" data-tipo="piso" aria-pressed="true">Piso</button>
+          <button class="chip" type="button" data-tipo="local" aria-pressed="false">Local</button>
+          <button class="chip" type="button" data-tipo="casa" aria-pressed="false">Casa o chalé</button>
+          <small class="q-help" id="tipo-help" hidden>En casas y chalés, el certificado energético tiene otra tarifa.</small>
+        </div>
+        <div class="size" role="group" aria-label="Superficie">
+          <span>Superficie <small class="q-help">construida</small></span>
+          <button class="chip" type="button" data-size="0" aria-pressed="true">Hasta 90 m²</button>
+          <button class="chip" type="button" data-size="1" aria-pressed="false">90–150 m²</button>
+          <button class="chip" type="button" data-size="2" aria-pressed="false">150–300 m²</button>
+          <button class="chip" type="button" data-size="3" aria-pressed="false">300–500 m²</button>
+          <button class="chip" type="button" data-size="4" aria-pressed="false">Más de 500 m²</button>
+          <small class="q-help size-note" id="size-note" hidden>Precio cerrado hasta 750 m². Si es más grande, consúltanos.</small>
         </div>
       </div>
+      <p class="loc-note">Direcciones: <a href="https://www.cartociudad.es" target="_blank" rel="noopener">CartoCiudad</a> · © Instituto Geográfico Nacional. Superficies: <a href="https://www.sedecatastro.gob.es" target="_blank" rel="noopener">Dirección General del Catastro</a>. Solo las usamos para calcular tu precio.</p>
     </div>
-    <p class="pk-ctx" id="pk-ctx" aria-live="polite">Precios en Madrid capital. Escribe la dirección para ver tu precio cerrado.</p>
+    <p class="pk-ctx" id="pk-ctx" aria-live="polite">Precios desde, en Madrid capital. Busca tu inmueble arriba para ver tu precio cerrado.</p>
     <div class="pk-layout">
       <div>
         <div class="packs" id="packs-grid">
@@ -166,7 +161,7 @@
         <ul class="extras" id="extras-list"></ul>
 
         <div class="cond">
-          <p><b>Condiciones.</b> Precio cerrado según tipo, superficie y dirección, desplazamiento incluido. Precios sin IVA. <a href="#bases">Ver bases y condiciones</a>.</p>
+          <p><b>Condiciones.</b> Precio cerrado con los metros del Catastro y la dirección, desplazamiento incluido. Precios sin IVA. <a href="#bases">Ver bases y condiciones</a>.</p>
         </div>
       </div>
       <aside class="order" id="order" aria-live="polite">
