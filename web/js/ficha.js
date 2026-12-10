@@ -25,6 +25,7 @@
   var cPuerta = function (pu) { return SIDE[pu] ? SIDE[pu].charAt(0).toUpperCase() + SIDE[pu].slice(1) : 'Puerta ' + pu; };
   var cWhere = function (pt, pu) { var pl = cPlanta(pt); return pl ? pl + (pu ? (SIDE[pu] ? ' ' + SIDE[pu] : ' · puerta ' + pu) : '') : (pu ? cPuerta(pu) : ''); };
   function cLabel(u) { if (u.multi) return 'Edificio completo, sin división horizontal'; var a = []; if (u.bq) a.push('Bloque ' + u.bq); if (u.es) a.push('Esc. ' + u.es); var w = cWhere(u.pt, u.pu); if (w) a.push(w); return a.join(' · '); }
+  function wholeDesc(parts) { var v = 0, l = 0; parts.forEach(function (c) { if (/comunes/i.test(c.n)) return; if (/vivienda/i.test(c.n)) v++; else l++; }); return [v ? v + (v === 1 ? ' vivienda' : ' viviendas') : '', l ? l + (l === 1 ? ' local' : ' locales') : ''].filter(Boolean).join(' y '); }
   var consName = function (n) { return /elementos comunes/i.test(n) ? 'Zonas comunes' : /comercio/i.test(n) ? 'Local' : n.charAt(0) + n.slice(1).toLowerCase(); };
   function cAddr(u) { var d = u.dir || {}, tv = TV[d.tv] || d.tv || ''; return tc((tv ? tv + ' ' : '') + (d.nv || '') + (d.pnp && +d.pnp ? ' ' + (+d.pnp) : '')).trim(); }
 
@@ -161,7 +162,8 @@
     var cons = u.multi ? '' : (u.cons || []).map(function (c) { return consName(c.n) + ' ' + fm(c.m) + ' m²'; }).join(' · ');
     var parts = u.multi ? u.cons.slice().sort(function (a, b) { return cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); }) : [];
     var q = 'del=' + u.del + '&mun=' + u.mun;
-    var pdf = SEDE + 'CYCBienInmueble/SECImprimirCroquisYDatos.aspx?' + q + '&refcat=' + u.ref;
+    /* El Catastro envía el PDF como descarga; /api/catastro-pdf lo abre en el navegador (si falla, redirige al enlace original) */
+    var pdfView = '/api/catastro-pdf?ref=' + u.ref + '&' + q;
     var map = SEDE + 'Cartografia/mapa.aspx?' + q + '&refcat=' + u.ref + '&final=&ZV=NO&anyoZV=';
     var sede = SEDE + 'CYCBienInmueble/OVCConCiud.aspx?' + q + '&UrbRus=U&RefC=' + u.ref + '&from=nuevoVisor&ZV=NO';
     var res = /residen/i.test(u.uso);
@@ -177,7 +179,8 @@
       + '<h2>' + esc(addr || 'Inmueble') + '</h2><p>' + esc([where, [u.cp, muni].filter(Boolean).join(' ')].filter(Boolean).join(' · ')) + '</p>'
       + '<img class="fx-logo" src="img/logo_header.png" alt="" width="440" height="322"></header>'
       + (u.multi ? '<p class="fx-multi"><b>En el Catastro este edificio es un único inmueble, sin pisos separados:</b> todos comparten esta referencia. Estos son sus pisos y locales:</p>'
-        + '<ul class="fx-parts">' + parts.map(function (c) { return '<li><span>' + esc(cWhere(c.pt, c.pu) || consName(c.n)) + '</span><span>' + esc(/comunes/i.test(c.n) ? '' : consName(c.n)) + '</span><b>' + fm(c.m) + ' m²</b></li>'; }).join('') + '</ul>' : '')
+        + '<ul class="fx-parts">' + parts.map(function (c) { return '<li><span>' + esc(cWhere(c.pt, c.pu) || consName(c.n)) + '</span><span>' + esc(/comunes/i.test(c.n) ? '' : consName(c.n)) + '</span><b>' + fm(c.m) + ' m²</b></li>'; }).join('') + '</ul>'
+        + '<div class="fx-whole"><p><b>¿Es tuyo el edificio completo?</b> Te preparamos un presupuesto a medida: fotos de cada vivienda, fachada con dron, tour y certificados.</p><a class="btn gold" target="_blank" rel="noopener" href="' + waLink('Hola, quiero un presupuesto para el edificio completo:\n· ' + addr + ' · ' + [u.cp, muni].filter(Boolean).join(' ') + '\n· Ref. catastral: ' + u.ref + '\n· ' + fm(u.sfc) + ' m² según el Catastro (' + wholeDesc(parts) + ')\n· Me interesa: ') + '">Pedir presupuesto del edificio</a></div>' : '')
       + '<dl class="fx-grid">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl>'
       + '<p class="fx-no">¿No es tu inmueble o los datos no cuadran? <a target="_blank" rel="noopener" href="' + waLink('Hola, la ficha del Catastro no me cuadra.\n· Ref. catastral: ' + u.ref + '\n· Dirección: ' + [addr, where].filter(Boolean).join(', ') + '\n· Lo que no cuadra: ') + '">Escríbenos</a></p>'
       + '<div class="fx-act">'
@@ -186,23 +189,23 @@
       + '<button type="button" class="btn line" data-fx="print">Guardar en PDF</button>'
       + '</div>'
       + '<div class="fx-docs"><h3>Documentos oficiales del Catastro</h3><ul>'
-      + '<li><a href="' + pdf + '" target="_blank" rel="noopener">Descargar PDF del Catastro</a><small>Datos y plano de la parcela. Documento del Catastro, sin validez legal.</small></li>'
-      + '<li><a href="' + map + '" target="_blank" rel="noopener">Ver la parcela en el mapa</a><small>Desde ahí se descargan el croquis por plantas y la foto de fachada, si existen.</small></li>'
-      + '<li><a href="' + sede + '" target="_blank" rel="noopener">Ficha oficial en la Sede del Catastro</a></li>'
-      + '<li><a href="' + SEDE + 'Accesos/SECAccvr.aspx" target="_blank" rel="noopener">Valor de referencia</a><small>El comprador paga el impuesto de la compra (ITP) sobre este valor si es mayor que el precio. Se consulta en la Sede del Catastro con Cl@ve, DNI electrónico o certificado.</small></li>'
+      + '<li><a href="' + map + '" target="_blank" rel="noopener">Ver la parcela en el mapa</a><small>Desde ahí también se descargan el croquis por plantas y la foto de fachada, si existen.</small></li>'
+      + '<li><a href="' + sede + '" target="_blank" rel="noopener">Ver la ficha oficial en la Sede del Catastro</a></li>'
+      + '<li><a href="' + pdfView + '" target="_blank" rel="noopener">Ver el PDF del Catastro</a><small>Datos y plano de la parcela. Se abre para verlo y, si quieres, lo descargas desde ahí. Documento del Catastro, sin validez legal.</small></li>'
+      + '<li><a href="' + SEDE + 'Accesos/SECAccvr.aspx" target="_blank" rel="noopener">Consultar el valor de referencia</a><small>El comprador paga el impuesto de la compra (ITP) sobre este valor si es mayor que el precio. Se consulta en la Sede del Catastro con Cl@ve, DNI electrónico o certificado.</small></li>'
       + '</ul></div>'
       + '<section class="fx-plano"><h3>El plano del Catastro no vende</h3>'
       + '<div class="fx-plans"><figure><div class="plan-panel fx-cat-plan">' + PLAN_CAT + '</div><figcaption>Lo que da el Catastro</figcaption></figure>'
       + '<figure><div class="plan-panel">' + PLAN_REAL + '</div><figcaption>Lo que entregamos</figcaption></figure></div>'
       + '<p>El Catastro solo dibuja el contorno: sin habitaciones, sin medidas y sin las reformas. Con un plano real, el comprador entiende la casa antes de llamar y las visitas que llegan ya vienen convencidas.</p>'
-      + '<div class="fx-row"><a class="btn gold" href="/packs?ref=' + u.ref + '#tu-inmueble">Quiero el plano real</a><small>Incluido en los packs Integral y Élite, o como extra por 49 € + IVA con el tour.</small></div></section>'
+      + '<div class="fx-row"><a class="btn gold" href="/packs?ref=' + u.ref + (u.multi ? '' : '&pack=integral') + '">Quiero el plano real</a><small>Incluido en los packs Integral y Élite, o como extra por 49 € + IVA con el tour.</small></div></section>'
       + '<section class="fx-cee"><h3>Certificado energético: obligatorio para anunciar</h3>'
       + '<p>Sin él no se puede publicar la letra ni firmar ante notario. Vale 10 años (5 si la letra es G). <b>¿No lo tienes, no lo encuentras o está caducado?</b> Lo hacemos: técnico colegiado, visita y registro en la Comunidad de Madrid.</p>'
       + '<div class="fx-row"><span class="fx-price">' + (u.multi ? 'Para un piso de este edificio o el edificio completo: <b>consúltanos</b>' : 'Para este inmueble, desde <b>' + certFrom(u) + ' €</b> + IVA') + '</span>'
       + '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/34634323162?text=' + encodeURIComponent(certText(u)) + '">Pedirlo por WhatsApp</a></div>'
       + '<small class="fx-note">' + (u.multi ? '' : '«Desde» porque fuera de la M-40 se suma el desplazamiento del técnico. ') + 'También va incluido en los packs Integral y Élite.</small></section>'
       + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Ficha generada en iberseeker.com/ficha?ref=' + u.ref + '</p>'
-      + '<div class="fx-cta"><p><b>¿Lo vas a anunciar?</b> ' + (u.multi ? 'Elige los metros de tu piso o del edificio y te enseñamos el precio cerrado de fotos, vídeo, tour, plano y certificado.' : 'Ya tenemos sus metros del Catastro: te enseñamos el precio cerrado de fotos, vídeo, tour, plano y certificado para este inmueble.') + '</p><a class="btn gold" href="/packs?ref=' + u.ref + '#tu-inmueble">Ver packs y precios</a></div>';
+      + '<div class="fx-cta"><p><b>¿Lo vas a anunciar?</b> ' + (u.multi ? 'Elige los metros de tu piso o del edificio y te enseñamos el precio cerrado de fotos, vídeo, tour, plano y certificado.' : 'Ya tenemos sus metros del Catastro: te enseñamos el precio cerrado de fotos, vídeo, tour, plano y certificado para este inmueble.') + '</p><a class="btn gold" href="/packs?ref=' + u.ref + '">Ver packs y precios</a></div>';
     box.hidden = false;
     try { history.replaceState(null, '', location.pathname + '?ref=' + u.ref); } catch (e) {}
     if (box.getBoundingClientRect().top > innerHeight * 0.6) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
