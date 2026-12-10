@@ -391,7 +391,15 @@ main { padding-top: 0; }
 .size-note { flex-basis: 100%; margin: 4px 0 0; }
 @media (min-width: 700px) { .size-note { padding-left: 100px; } }
 @media (min-width: 700px) { .home-q .size > span, .loc-k { min-width: 92px; } }
-.loc { display: grid; gap: 18px; border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 22px; }
+.loc { display: grid; gap: 18px; border-top: 1px solid var(--line); padding-top: 20px; }
+.loc-side { max-width: 660px; }
+.cat-open { flex-basis: 100%; text-align: left; background: none; border: 0; padding: 0; margin-top: 6px; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.cat-open b { font-weight: 600; color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.cat-open[aria-expanded="true"] b { text-decoration: none; }
+@media (min-width: 700px) { .cat-open { padding-left: 100px; } .cat-panel { margin-left: 100px; } }
+.cat-panel { display: grid; gap: 12px; max-width: 640px; margin-top: -4px; margin-bottom: 24px; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.cat-panel[hidden] { display: none; }
+.cat-intro { margin: 0; font-size: 14px; color: var(--muted); }
 /* Catastro: inmueble del edificio y referencia catastral */
 .cat { display: grid; gap: 8px; }
 .cat select { width: 100%; max-width: 560px; font: inherit; font-size: 15px; padding: 12px 40px 12px 16px; border: 1px solid var(--green); border-radius: 14px; background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23123f35' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 16px center; color: var(--ink); -webkit-appearance: none; appearance: none; cursor: pointer; }
@@ -402,7 +410,8 @@ main { padding-top: 0; }
 .cat-res.wait { background: none; padding: 0; color: var(--muted); }
 .cat-res.warn { background: rgba(168, 137, 95, .16); }
 .cat-res.warn b { color: var(--green-deep, #0d2f27); }
-.cat-ref-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 13.5px; color: var(--green); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.cat-ref-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 13.5px; color: var(--green); text-decoration: none; cursor: pointer; text-align: left; }
+.cat-ref-btn u { text-underline-offset: 3px; }
 .cat-ref-btn span { color: var(--muted); display: block; margin-top: 2px; font-size: 12.5px; }
 .cat-ref-f { display: flex; gap: 8px; margin-top: 10px; max-width: 560px; }
 .cat-ref-f input { flex: 1; min-width: 0; font: inherit; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; padding: 12px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); }
