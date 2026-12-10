@@ -797,3 +797,4 @@ main { padding-top: 0; }
 .fx-band-card li:last-child { color: var(--ink); font-weight: 500; }
 .fx-band-card small { font-size: 12px; color: var(--muted); }
 @media (min-width: 960px) and (max-width: 1199px) { .nav { gap: 20px; font-size: 14px; } .nav-new::after { right: -10px; } }
+.nav a.nav-new.active::after { top: auto; right: 0; padding: 0; border-radius: 0; font-size: 0; }
