@@ -8,7 +8,7 @@
 
   var CAT = 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/';
   var SEDE = 'https://www1.sedecatastro.gob.es/';
-  var box = $('#fx'), msg = $('#fx-msg'), ask = $('#fx-ask'), sel = $('#fx-sel'), selBox = $('#fx-cat');
+  var box = $('#fx'), msg = $('#fx-msg'), sel = $('#fx-sel'), selBox = $('#fx-cat');
   var units = [], cseq = 0, cur = null;
 
   var norm = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); };
@@ -97,7 +97,7 @@
 
   /* Catastro: portal → inmuebles → ficha */
   function findParcel(it) {
-    var my = ++cseq; box.hidden = true; ask.hidden = true; selBox.hidden = true; say('Buscando el portal en el Catastro…');
+    var my = ++cseq; box.hidden = true; selBox.hidden = true; say('Buscando el portal en el Catastro…');
     var fail = function () { if (my === cseq) say('No hemos podido consultarlo en el Catastro. Prueba con la referencia catastral.'); };
     var byParcel = function (pc) { cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + pc, function (d) { if (my !== cseq) return; var r = cParse(d); if (!r || !r.u.length) return fail(); listUnits(r); }); };
     if (it.rc && /^[0-9A-Z]{14}$/i.test(it.rc)) return byParcel(it.rc);
@@ -136,7 +136,7 @@
   $('#fx-ref-f').addEventListener('submit', function (e) {
     e.preventDefault();
     var ref = $('#fx-ref').value.toUpperCase().replace(/[^0-9A-Z]/g, '');
-    if (/^[0-9A-Z]{14}$/.test(ref)) { units = []; selBox.hidden = true; box.hidden = true; ask.hidden = true; var my = ++cseq; say('Buscando la parcela…'); cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + ref, function (d) { if (my !== cseq) return; var r = cParse(d); if (!r) { say('No encontramos esa referencia en el Catastro.', 'warn'); return; } listUnits(r); }); return; }
+    if (/^[0-9A-Z]{14}$/.test(ref)) { units = []; selBox.hidden = true; box.hidden = true; var my = ++cseq; say('Buscando la parcela…'); cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + ref, function (d) { if (my !== cseq) return; var r = cParse(d); if (!r) { say('No encontramos esa referencia en el Catastro.', 'warn'); return; } listUnits(r); }); return; }
     if (!/^[0-9A-Z]{20}$/.test(ref)) { say('La referencia catastral tiene 20 letras y números. La encontrarás en el recibo del IBI.', 'warn'); return; }
     units = []; selBox.hidden = true; byRef(ref);
   });
@@ -173,17 +173,31 @@
       + '<li><a href="' + pdf + '" target="_blank" rel="noopener">Descargar PDF del Catastro</a><small>Datos y plano de la parcela. Documento del Catastro, sin validez legal.</small></li>'
       + '<li><a href="' + map + '" target="_blank" rel="noopener">Ver la parcela en el mapa</a><small>Desde ahí se descargan el croquis por plantas y la foto de fachada, si existen.</small></li>'
       + '<li><a href="' + sede + '" target="_blank" rel="noopener">Ficha oficial en la Sede del Catastro</a></li>'
-      + '<li><a href="' + SEDE + 'Accesos/SECAccvr.aspx" target="_blank" rel="noopener">Valor de referencia</a><small>Base del impuesto del comprador. Se consulta en la Sede con Cl@ve, DNI electrónico o certificado.</small></li>'
+      + '<li><a href="' + SEDE + 'Accesos/SECAccvr.aspx" target="_blank" rel="noopener">Valor de referencia</a><small>El comprador paga el impuesto de la compra (ITP) sobre este valor si es mayor que el precio. Se consulta en la Sede del Catastro con Cl@ve, DNI electrónico o certificado.</small></li>'
       + '</ul></div>'
-      + '<div class="fx-hook"><p><b>El plano del Catastro solo muestra el contorno</b> y puede no reflejar reformas. ¿Necesitas un plano real con la distribución actual? Lo sacamos del tour virtual 3D, medido en el propio inmueble.</p><a class="btn gold" href="/servicios#plano">Ver tour y plano 2D</a></div>'
+      + '<section class="fx-plano"><h3>El plano del Catastro no vende</h3>'
+      + '<div class="fx-plans"><figure><div class="plan-panel fx-cat-plan">' + PLAN_CAT + '</div><figcaption>Lo que da el Catastro</figcaption></figure>'
+      + '<figure><div class="plan-panel">' + PLAN_REAL + '</div><figcaption>Lo que entregamos</figcaption></figure></div>'
+      + '<p>El Catastro solo dibuja el contorno: sin habitaciones, sin medidas y sin las reformas. Con un plano real, el comprador entiende la casa antes de llamar y las visitas que llegan ya vienen convencidas.</p>'
+      + '<div class="fx-row"><a class="btn gold" href="/packs?ref=' + u.ref + '#tu-inmueble">Quiero el plano real</a><small>Incluido en los packs Integral y Élite, o como extra por 49 € + IVA con el tour.</small></div></section>'
+      + '<section class="fx-cee"><h3>Certificado energético: obligatorio para anunciar</h3>'
+      + '<p>Sin él no se puede publicar la letra ni firmar ante notario. Vale 10 años (5 si la letra es G). <b>¿No lo tienes, no lo encuentras o está caducado?</b> Lo hacemos: técnico colegiado, visita y registro en la Comunidad de Madrid.</p>'
+      + '<div class="fx-row"><span class="fx-price">Para este inmueble, desde <b>' + certFrom(u) + ' €</b> + IVA</span>'
+      + '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/34634323162?text=' + encodeURIComponent(certText(u)) + '">Pedirlo por WhatsApp</a></div>'
+      + '<small class="fx-note">«Desde» porque fuera de la M-40 se suma el desplazamiento del técnico. También va incluido en los packs Integral y Élite.</small></section>'
       + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Ficha generada en iberseeker.com/ficha?ref=' + u.ref + '</p>'
-      + '<div class="fx-cta"><p><b>¿Vas a vender o alquilar ' + (res ? 'esta vivienda' : 'este inmueble') + '?</b> Fotos HDR, vídeo, tour 3D y certificado energético, con el precio cerrado para este inmueble.</p><a class="btn gold" href="/packs?ref=' + u.ref + '#tu-inmueble">Ver mi precio</a></div>';
-    box.hidden = false; ask.hidden = false;
-    var cert = $('[data-fx-cert]'); if (cert) cert.href = '/packs?ref=' + u.ref + '#tu-inmueble';
+      + '<div class="fx-cta"><p><b>¿Lo vas a anunciar?</b> Ya tenemos sus metros del Catastro: te enseñamos el precio cerrado de fotos, vídeo, tour, plano y certificado para este inmueble.</p><a class="btn gold" href="/packs?ref=' + u.ref + '#tu-inmueble">Ver packs y precios</a></div>';
+    box.hidden = false;
     var wa = $('[data-fx="wa"]', box); wa.href = 'https://wa.me/?text=' + encodeURIComponent(fichaText());
     try { history.replaceState(null, '', location.pathname + '?ref=' + u.ref); } catch (e) {}
     if (box.getBoundingClientRect().top > innerHeight * 0.6) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  /* Certificado: misma tabla que el extra de Packs (site.js): 99 / 119 / 139 / 159 / 179 € por tramo; casas y chalés +50 €. «Desde»: sin el desplazamiento del técnico. */
+  var CERT = [99, 119, 139, 159, 179], tierOf = function (m) { return m <= 90 ? 0 : m <= 150 ? 1 : m <= 300 ? 2 : m <= 500 ? 3 : 4; };
+  function certFrom(u) { var casa = /residen/i.test(u.uso) && u.ltp && !/horizontal/i.test(u.ltp); var v = CERT[tierOf(u.sfc)] + (casa ? 50 : 0); return Math.ceil((v + 1) / 10) * 10 - 1; }
+  function certText(u) { return 'Hola, quiero el certificado energético para:\n· ' + [cAddr(u), cLabel(u)].filter(Boolean).join(', ') + ' · ' + [u.cp, tc(u.muni || '')].filter(Boolean).join(' ') + '\n· Ref. catastral: ' + u.ref + '\n· ' + fm(u.sfc) + ' m² construidos según el Catastro (' + cUso(u.uso).toLowerCase() + ')'; }
+  var PLAN_REAL = '<svg viewBox="0 0 400 250" role="img" aria-label="Plano real con habitaciones y medidas"><g fill="none" stroke="currentColor" stroke-linecap="square"><path stroke-width="6" d="M20 20 H380 V230 H20 Z"/><path stroke-width="3.5" d="M200 20 V96 M200 130 V230 M20 130 H110 M146 130 H200 M200 150 H262 M298 150 H380 M290 20 V76 M290 108 V150"/><path stroke-width="1.2" d="M110 130 A36 36 0 0 1 146 166 M262 150 A36 36 0 0 0 298 186 M200 96 A34 34 0 0 1 234 130 M290 76 A32 32 0 0 0 322 108"/><path stroke-width="1" stroke-dasharray="3 4" d="M20 242 H380 M392 20 V230"/></g><g class="lbl"><text x="110" y="78">Salón</text><text x="245" y="66">Cocina</text><text x="336" y="90">Baño</text><text x="110" y="186">Dormitorio</text><text x="290" y="196">Dormitorio</text></g><g class="dim"><text x="200" y="248">12,40 m</text><text x="397" y="128" transform="rotate(90 397 128)">7,10 m</text></g></svg>';
+  var PLAN_CAT = '<svg viewBox="0 0 400 250" role="img" aria-label="Plano del Catastro: solo el contorno"><path fill="none" stroke="currentColor" stroke-width="4" d="M20 20 H380 V230 H20 Z"/><g class="lbl"><text x="200" y="120">Sin habitaciones</text><text x="200" y="150">ni medidas</text></g></svg>';
   function fichaText() {
     var u = cur; if (!u) return '';
     var cons = (u.cons || []).map(function (c) { return consName(c.n).toLowerCase() + ' ' + fm(c.m) + ' m²'; }).join(' + ');
