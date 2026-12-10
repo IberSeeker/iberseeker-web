@@ -263,6 +263,7 @@
         if (badS) w.push('Has elegido ' + SIZES[st.size] + ', pero según el Catastro corresponde ' + SIZES[tierOf(c.sfc)] + '. Al confirmar el pedido, el precio se ajusta a la superficie del Catastro.');
         catMsg('Según el Catastro: <b>' + fm(c.sfc) + ' m² construidos</b> · ' + c.uso + (c.lbl !== 'Inmueble' ? ' · ' + c.lbl : '')
           + w.map(function (x) { return '<span class="cat-w">' + x + '</span>'; }).join('') + '<small>Ref. catastral ' + c.ref + ' · <a href="/ficha?ref=' + c.ref + '">Ficha completa del inmueble</a></small>'
+          + '<button type="button" class="cat-no">¿No es tu inmueble o los metros no cuadran?</button>'
           + '<button type="button" class="cat-go">' + (st.loc ? 'Listo: tus precios ya están calculados.' : 'Listo: precios calculados con esta superficie.') + ' <b>Ver precios ↓</b></button>', w.length ? 'warn' : '');
       }
       var on = $('#o-note'); if (on) on.textContent = !st.loc ? 'Indica la dirección para cerrar el precio.' : consult() ? 'Te respondemos con un presupuesto a medida.' : 'Precio cerrado, desplazamiento incluido.';
@@ -377,7 +378,9 @@
     var cUso = function (u) { return /residen/i.test(u) ? 'Vivienda' : /comerc/i.test(u) ? 'Local' : /oficin/i.test(u) ? 'Oficina' : /almac|estacion/i.test(u) ? 'Garaje o trastero' : /industr/i.test(u) ? 'Nave' : u ? u.charAt(0) + u.slice(1).toLowerCase() : 'Inmueble'; };
     var cPlanta = function (p) { if (!p) return ''; if (/^-?\d+$/.test(p)) { var n = +p; return n === 0 ? 'Bajo' : n < 0 ? 'Sótano' + (n < -1 ? ' ' + (-n) : '') : n + 'º'; } return { EN: 'Entreplanta', BJ: 'Bajo', SS: 'Semisótano', SM: 'Semisótano', AT: 'Ático', SA: 'Sobreático', PR: 'Principal' }[p] || p; };
     var cOrd = function (p) { if (/^-?\d+$/.test(p)) return +p; return { SS: -0.5, SM: -0.5, BJ: 0, EN: 0.5, PR: 0.7, AT: 90, SA: 91 }[p] || 50; };
-    function cLabel(u) { var a = [], pl = cPlanta(u.pt); if (u.bq) a.push('Bloque ' + u.bq); if (u.es) a.push('Esc. ' + u.es); if (pl) a.push(pl + (u.pu ? ' · puerta ' + u.pu : '')); else if (u.pu) a.push('Puerta ' + u.pu); return a.join(' · ') || 'Inmueble'; }
+    var SIDE = { DR: 'dcha.', IZ: 'izda.', CT: 'centro', CN: 'centro' };
+    var cPuerta = function (pu) { return SIDE[pu] ? SIDE[pu].charAt(0).toUpperCase() + SIDE[pu].slice(1) : 'Puerta ' + pu; };
+    function cLabel(u) { var a = [], pl = cPlanta(u.pt); if (u.bq) a.push('Bloque ' + u.bq); if (u.es) a.push('Esc. ' + u.es); if (pl) a.push(pl + (u.pu ? (SIDE[u.pu] ? ' ' + SIDE[u.pu] : ' · puerta ' + u.pu) : '')); else if (u.pu) a.push(cPuerta(u.pu)); return a.join(' · ') || 'Inmueble'; }
     function cAddr(u) { var d = u.dir || {}, tv = TV[d.tv] || d.tv || ''; return tc((tv ? tv + ' ' : '') + (d.nv || '') + (d.pnp && +d.pnp ? ' ' + (+d.pnp) : '')).trim(); }
     function cget(path, cb) {
       var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 9000);
@@ -391,12 +394,26 @@
     }
     function cUnits(d) {
       var r = d && d.consulta_dnprcResult; if (!r || r.lerr) return null;
-      if (r.bico && r.bico.bi) { var bi = r.bico.bi; return { u: [cUnit(bi.idbi.rc, bi.dt, bi.debi)], dh: /horizontal/i.test((r.bico.finca && r.bico.finca.ltp) || '') }; }
+      if (r.bico && r.bico.bi) {
+        var bi = r.bico.bi, dh = /con varios inmuebles|division horizontal\)/i.test((r.bico.finca && r.bico.finca.ltp) || '') && !/sin divisi/i.test((r.bico.finca && r.bico.finca.ltp) || '');
+        /* Edificio sin división horizontal: un solo inmueble con varias plantas y puertas dentro (p. ej., edificio de un solo dueño) */
+        var pp = {}; [].concat(r.bico.lcons || []).forEach(function (c) { var li = c.dt && c.dt.lourb && c.dt.lourb.loint; if (li && !/comunes/i.test(c.lcd || '')) pp[(li.pt || '') + '|' + (li.pu || '')] = 1; });
+        return { u: [cUnit(bi.idbi.rc, bi.dt, bi.debi)], dh: dh, multi: !dh && Object.keys(pp).length > 1 };
+      }
       var l = r.lrcdnp && r.lrcdnp.rcdnp; if (!l) return null;
       return { u: [].concat(l).map(function (x) { return cUnit(x.rc, x.dt, x.debi); }), dh: true };
     }
     function catMsg(html, cls) { if (!catRes) return; catRes.className = 'cat-res' + (cls ? ' ' + cls : ''); catRes.innerHTML = html || ''; catRes.hidden = !html; }
     function dropCat() { cseq++; st.cat = null; catUnits = []; if (catBox) { catBox.hidden = true; catSel.innerHTML = ''; } catMsg(''); if (catQ) catQ.value = ''; }
+    /* Salida cuando el Catastro no da un resultado útil: el cliente elige a mano y puede escribirnos */
+    function catEscape(why, ref) {
+      st.cat = null; catUnits = []; if (catBox) catBox.hidden = true;
+      var dir = (catQ && catQ.value) || (st.loc && st.loc.label) || '';
+      var txt = 'Hola, no encuentro mi inmueble en el Catastro para calcular el precio.' + (dir ? '\n· Dirección: ' + dir : '') + (ref ? '\n· Ref. catastral: ' + ref : '') + '\n· Planta y puerta: ';
+      catMsg((why ? why + ' Elige' : 'Sin problema: elige') + ' la superficie aquí arriba a mano y la confirmamos contigo antes de la sesión.'
+        + '<a class="cat-wa" target="_blank" rel="noopener" href="https://wa.me/34634323162?text=' + encodeURIComponent(txt) + '">Escríbenos por WhatsApp</a>', 'esc');
+      render();
+    }
     function catApply(u, casaLike) {
       st.cat = { ref: u.ref, sfc: u.sfc, uso: cUso(u.uso), lbl: cLabel(u), res: /residen/i.test(u.uso) };
       st.size = tierOf(u.sfc);
@@ -404,6 +421,7 @@
       render();
     }
     function catShow(r) {
+      if (r.multi) return catEscape('En el Catastro este edificio figura como un único inmueble, sin pisos separados.', r.u[0].ref);
       var keep = r.u.filter(function (u) { return !/almac|estacion|suelo/i.test(u.uso); });
       if (!keep.length) keep = r.u;
       var nRes = keep.filter(function (u) { return /residen/i.test(u.uso); }).length;
@@ -414,15 +432,15 @@
       var groups = [], last = null;
       keep.forEach(function (u, i) { var k = [u.bq, u.es, u.pt].join('|'); if (k !== last) { groups.push({ l: [u.bq ? 'Bloque ' + u.bq : '', u.es ? 'Esc. ' + u.es : '', cPlanta(u.pt) ? 'Planta ' + cPlanta(u.pt) : ''].filter(Boolean).join(' · ') || 'Inmuebles', o: [] }); last = k; } groups[groups.length - 1].o.push(i); });
       catSel.innerHTML = '<option value="">Elige planta y puerta (' + keep.length + ' en este portal)</option>' + groups.map(function (g) {
-        return '<optgroup label="' + g.l + '">' + g.o.map(function (i) { var u = keep[i]; return '<option value="' + i + '">' + (u.pu ? 'Puerta ' + u.pu : cPlanta(u.pt) || 'Inmueble') + ' · ' + cUso(u.uso) + ' · ' + fm(u.sfc) + ' m²</option>'; }).join('') + '</optgroup>';
-      }).join('');
+        return '<optgroup label="' + g.l + '">' + g.o.map(function (i) { var u = keep[i]; return '<option value="' + i + '">' + (u.pu ? cPuerta(u.pu) : cPlanta(u.pt) || 'Inmueble') + ' · ' + cUso(u.uso) + ' · ' + fm(u.sfc) + ' m²</option>'; }).join('') + '</optgroup>';
+      }).join('') + '<option value="none">Mi inmueble no está en la lista</option>';
       catBox.hidden = false; catMsg('');
     }
     function catFind(it) {
       var my = ++cseq; st.cat = null; catUnits = []; catBox.hidden = true;
       if (it.type && it.type !== 'portal') { catMsg('Añade el número del portal para buscarlo en el Catastro.', 'wait'); return; }
       catMsg('Buscando el inmueble en el Catastro…', 'wait');
-      var fail = function () { if (my === cseq) catMsg('No hemos podido consultarlo en el Catastro. Prueba con la referencia catastral o elige la superficie a mano.', 'wait'); };
+      var fail = function () { if (my === cseq) catEscape('No hemos podido encontrarlo en el Catastro.'); };
       var byParcel = function (pc) {
         cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + pc, function (d) { if (my !== cseq) return; var r = cUnits(d); if (!r || !r.u.length) return fail(); catShow(r); });
       };
@@ -453,7 +471,10 @@
     /* Ayuda «¿No sabes cuántos metros tiene según el Catastro?» */
     if (panel) {
       /* Punto 4: en el móvil los packs quedan fuera de la pantalla; el botón lleva a los precios */
-      catRes.addEventListener('click', function (e) { if (e.target.closest('.cat-go')) $('#pk-ctx').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      catRes.addEventListener('click', function (e) {
+        if (e.target.closest('.cat-go')) $('#pk-ctx').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (e.target.closest('.cat-no')) { var r0 = st.cat && st.cat.ref, keepU = catUnits, hadList = keepU.length > 1; catEscape('', r0); if (hadList) { catUnits = keepU; catBox.hidden = false; catSel.value = ''; } }
+      });
       addrSearch(catQ, $('#cat-sug'), {
         towns: false, none: 'No encontramos esa dirección. Escribe la calle y el número del portal.',
         onWait: function () { catMsg('Buscando…', 'wait'); },
@@ -470,6 +491,7 @@
         if (mainPortal && !st.cat) { catQ.value = mainPortal.t; catFind(mainPortal); } else if (!st.cat) catQ.focus();
       });
       catSel.addEventListener('change', function () {
+        if (catSel.value === 'none') { var keepU = catUnits; catEscape(''); catUnits = keepU; catBox.hidden = false; return; }
         var u = catUnits[+catSel.value];
         if (catSel.value === '' || !u) { st.cat = null; catMsg(''); render(); return; }
         catApply(u, catUnits.casaLike);
@@ -486,7 +508,7 @@
         st.cat = null; catBox.hidden = true; catMsg('Buscando la referencia en el Catastro…', 'wait');
         cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + ref, function (d) {
           if (my !== cseq) return; var r = cUnits(d);
-          if (!r || !r.u.length) { catMsg('No encontramos esa referencia en el Catastro. Revísala en el recibo del IBI.', 'warn'); return; }
+          if (!r || !r.u.length) { catEscape('No encontramos esa referencia en el Catastro. Revísala en el recibo del IBI.', ref); return; }
           var u = r.u[0];
           cget('COVCCoordenadas.svc/json/Consulta_CPMRC?SRS=EPSG:4326&RefCat=' + ref.slice(0, 14), function (c) {
             if (my !== cseq) return;
@@ -494,6 +516,7 @@
             var lbl = cAddr(u) || 'Inmueble del Catastro';
             catQ.value = lbl + (u.muni ? ', ' + tc(u.muni) : '');
             if (g && +g.xcen) { var p = toKm(+g.xcen, +g.ycen); if (mainS) mainS.cancel(); if (inp) inp.value = catQ.value; mainPortal = null; setLoc(p[0], p[1], lbl); }
+            if (r.multi) { catEscape('En el Catastro este edificio figura como un único inmueble, sin pisos separados.', u.ref); return; }
             catApply(u, !r.dh);
             if (!g) catRes.innerHTML += '<small>No hemos podido situarla: escribe también la dirección más abajo.</small>';
           });
