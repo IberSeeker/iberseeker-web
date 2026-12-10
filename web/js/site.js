@@ -217,6 +217,9 @@
       $$('[data-size]').forEach(function (c) { c.setAttribute('aria-pressed', String(+c.dataset.size === st.size)); });
       $$('[data-tipo]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.tipo === st.tipo)); });
       var th = $('#tipo-help'); if (th) th.hidden = st.tipo !== 'casa';
+      var sn = $('#size-note'); if (sn) sn.hidden = st.size !== 4;   /* el tope de 750 m² solo se ve si eligen «Más de 500 m²» */
+      var rec = st.tipo === 'casa' ? 'elite' : 'integral';   /* casas y chalés: Élite (dron); pisos y locales: Integral */
+      $$('[data-rec]').forEach(function (bd) { bd.hidden = bd.dataset.rec !== rec; });
       $$('.pk').forEach(function (b) {
         var P = PACKS[b.dataset.pack];
         b.setAttribute('aria-pressed', String(b.dataset.pack === st.pack));
@@ -229,7 +232,7 @@
       if (pk) { total += pkPrice(pk); lines.push(['Pack ' + pk.n + ' · ' + TIPO_L[st.tipo] + ' · ' + SIZES[st.size], eur(pkPrice(pk))]); }
       EXTRAS.forEach(function (x) {
         var li = list.querySelector('[data-x="' + x.id + '"]'), off = !pk, why = '', xp = xPrice(x);
-        if (x.id === 'dron') li.querySelector('p').textContent = DRON_F[t] + ' fotos aéreas' + (pk && pk.n === 'Esencial' ? ' y un vídeo aéreo de 30 s.' : ' y 30 s de tomas aéreas dentro del vídeo, que pasa a 90 s.');
+        if (x.id === 'dron') li.querySelector('p').textContent = DRON_F[t] + ' fotos aéreas' + (pk && pk.n === 'Esencial' ? ' y un vídeo aéreo de 30 s.' : ' y 30 s de tomas aéreas dentro del vídeo, que pasa a 90 s.') + ' Sujeto a revisión de la zona de vuelo.';
         li.querySelector('.xp').textContent = x.soon ? 'Próximamente' : '+' + (med && typeof x.p !== 'number' ? 'desde ' : '') + xp + ' € ' + x.u;
         if (x.soon) { li.classList.add('off', 'soon-x'); st.q[x.id] = 0; li.querySelectorAll('button').forEach(function (bt) { bt.disabled = true; }); li.querySelector('.why-off').hidden = true; return; }
         if (pk && pk.inc.indexOf(x.id) >= 0) { off = true; why = 'Ya incluido en el pack ' + pk.n + '.'; }

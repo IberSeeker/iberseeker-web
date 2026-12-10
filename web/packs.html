@@ -22,8 +22,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/cormorant-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=20">
-<script src="/js/site.js?v=20" defer></script>
+<link rel="stylesheet" href="/css/site.css?v=21">
+<script src="/js/site.js?v=21" defer></script>
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"href_matches":"/"},"eagerness":"moderate"}]}</script>
 </head>
 <body data-page="packs">
@@ -93,8 +93,8 @@
         <button class="chip" type="button" data-size="1" aria-pressed="false">90–150 m²</button>
         <button class="chip" type="button" data-size="2" aria-pressed="false">150–300 m²</button>
         <button class="chip" type="button" data-size="3" aria-pressed="false">300–500 m²</button>
-        <button class="chip" type="button" data-size="4" aria-pressed="false">Más de 500 m²*</button>
-        <small class="q-help size-note">* Precio cerrado hasta 750 m². Si es más grande, consúltanos.</small>
+        <button class="chip" type="button" data-size="4" aria-pressed="false">Más de 500 m²</button>
+        <small class="q-help size-note" id="size-note" hidden>Precio cerrado hasta 750 m². Si es más grande, consúltanos.</small>
         <button type="button" class="cat-open" id="cat-open" aria-expanded="false" aria-controls="cat-panel">¿No sabes cuántos metros tiene según el Catastro? <b>Búscalo aquí</b></button>
       </div>
       <div class="cat-panel" id="cat-panel" hidden>
@@ -146,16 +146,18 @@
             <span class="when">Entrega en 48 h</span>
           </div>
           <div class="pk" role="button" tabindex="0" data-pack="integral" aria-pressed="false"><span class="sel"></span>
-            <span class="badge">Recomendado</span>
+            <span class="badge" data-rec="integral">Recomendado</span>
             <div><span class="for">Todo para vender en regla</span><h3>Integral</h3></div>
             <div class="pr">499 €</div>
             <ul><li>Todo lo del Visual: <span data-f>30</span> fotos HDR y vídeo de <span data-v>60</span>&nbsp;s</li><li>Tour virtual 3D</li><li>Plano 2D</li><li>Certificado energético</li></ul>
             <span class="when">Entrega en 72 h · certificado en unos 5–6 días</span>
           </div>
           <div class="pk top" role="button" tabindex="0" data-pack="elite" aria-pressed="false"><span class="sel"></span>
+            <span class="badge" data-rec="elite" hidden>Recomendado para casas y chalés</span>
             <div><span class="for">Todo, también desde el aire</span><h3>Élite</h3></div>
             <div class="pr">629 €</div>
-            <ul><li>Todo lo del Integral, con <span data-f>30</span> fotos HDR</li><li>Vídeo de 90 s</li><li>Dron exterior con piloto AESA: <span data-a>6</span> fotos aéreas y tomas aéreas dentro del vídeo</li></ul>
+            <ul><li>Todo lo del Integral, con <span data-f>30</span> fotos HDR</li><li>Vídeo de 90 s</li><li>Dron exterior con piloto AESA*: <span data-a>6</span> fotos aéreas y tomas aéreas dentro del vídeo</li></ul>
+            <small class="pk-fn">* Sujeto a revisión de la zona de vuelo.</small>
             <span class="when">Entrega en 72 h · certificado en unos 5–6 días</span>
           </div>
         </div>

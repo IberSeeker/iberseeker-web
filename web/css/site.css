@@ -480,6 +480,8 @@ main { padding-top: 0; }
 .pk[aria-pressed="true"] .sel { border-color: var(--green); background: var(--green); box-shadow: inset 0 0 0 4px var(--card); }
 .pk.top { background: var(--green-deep); color: var(--ivory); border-color: var(--green-deep); }
 .pk.top .pr { color: var(--gold-soft); }
+.pk-fn { font-size: 12px; line-height: 1.4; color: var(--muted); margin-top: -4px; }
+.pk.top .pk-fn { color: rgba(250, 248, 243, .7); }
 .pk.top .for, .pk.top .pr small { color: rgba(250,248,243,.7); }
 .pk.top[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--gold); }
 .pk.top[aria-pressed="true"] .sel { background: var(--gold); border-color: var(--gold); box-shadow: inset 0 0 0 4px var(--green-deep); }
