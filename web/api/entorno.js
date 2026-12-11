@@ -28,9 +28,41 @@ var small = /^(de|del|la|las|el|los|y|e|a|en)$/;
 function tc(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().split(' ').map(function (w, i) { return i && small.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1); }).join(' '); }
 function val(r) { return r.status === 'fulfilled' ? r.value : null; }
 
+/* ── INE: su servidor no envía el certificado intermedio. Se descarga de la dirección que indica el propio certificado
+   (AIA), igual que hacen los navegadores, y se verifica la conexión con él. ── */
+var tls = require('tls'), https = require('https'), crypto = require('crypto');
+async function ineCA() {
+  if (mem.ineCA) return mem.ineCA;
+  var cert = await new Promise(function (ok, ko) {
+    var so = tls.connect(443, 'www.ine.es', { servername: 'www.ine.es', rejectUnauthorized: false }, function () { var c = so.getPeerCertificate(true); so.end(); ok(c); });
+    so.setTimeout(6000, function () { so.destroy(new Error('tls timeout')); }); so.on('error', ko);
+  });
+  var pems = [], c = cert, seen = {};
+  for (var i = 0; i < 3 && c; i++) {
+    var uri = ((c.infoAccess || {})['CA Issuers - URI'] || [])[0]; if (!uri || seen[uri]) break; seen[uri] = 1;
+    var der = Buffer.from(await (await get(uri, 6000)).arrayBuffer());
+    var x = new crypto.X509Certificate(der); pems.push(x.toString());
+    c = { infoAccess: x.infoAccess ? { 'CA Issuers - URI': (x.infoAccess.match(/CA Issuers - URI:(\S+)/) || [])[1] ? [x.infoAccess.match(/CA Issuers - URI:(\S+)/)[1]] : [] } : null };
+    if (x.issuer === x.subject) break;
+  }
+  mem.ineCA = tls.rootCertificates.concat(pems);
+  return mem.ineCA;
+}
+function ineJson(url, ms) {
+  return ineCA().then(function (ca) {
+    return new Promise(function (ok, ko) {
+      var rq = https.get(url, { ca: ca, headers: UA, timeout: ms || 8000 }, function (r) {
+        var b = ''; r.setEncoding('utf8'); r.on('data', function (d) { b += d; });
+        r.on('end', function () { if (r.statusCode !== 200) return ko(new Error('INE ' + r.statusCode)); try { ok(JSON.parse(b)); } catch (e) { ko(e); } });
+      });
+      rq.on('timeout', function () { rq.destroy(new Error('INE timeout')); }); rq.on('error', ko);
+    });
+  });
+}
+
 /* ── INE: sección censal del punto ── */
 function arc(svc, layer, p) { return INE + encodeURIComponent(svc) + '/FeatureServer/' + layer + '/query?geometry=' + p.x + ',' + p.y + '&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json'; }
-async function attrs(url) { var d = await json(url, 8000); if (d && d.error) throw new Error(d.error.message); var f = d && d.features && d.features[0]; return f ? f.attributes : null; }
+async function attrs(url) { var d = await ineJson(url, 8000); if (d && d.error) throw new Error(d.error.message); var f = d && d.features && d.features[0]; return f ? f.attributes : null; }
 function ind(a, re) { if (!a) return null; for (var i = 1; i <= 20; i++) if (re.test(a['indicador' + i] || '')) return num(a['dato' + i]); return null; }
 async function zona(p) {
   var r = await Promise.allSettled([
@@ -105,7 +137,7 @@ function aytoMed(list, p) {
   var lab = function (o) { o.tipo = MED[o.k]; delete o.k; return o; };
   return nearest(list, p, function (o) { return o.k === 'CentrosSalud'; }, 2500, 1).map(lab)
     .concat(nearest(list, p, function (o) { return o.k === 'HospitalesClinicasSanatorios'; }, 5000, 1).map(lab))
-    .concat(nearest(list, p, function (o) { return o.k === 'CentrosEspecialidadesMedicas'; }, 3000, 1).map(lab));
+    .concat(nearest(list, p, function (o) { return o.k === 'CentrosEspecialidadesMedicas'; }, 1300, 1).map(lab));
 }
 
 /* ── OpenStreetMap (ODbL): supermercados; colegios y salud fuera de Madrid capital ── */
@@ -113,8 +145,8 @@ async function osm(p) {
   var c = p.y + ',' + p.x;
   var q = '[out:json][timeout:10];(nwr(around:800,' + c + ')[shop=supermarket];nwr(around:1500,' + c + ')[amenity~"^(school|kindergarten)$"];nwr(around:3000,' + c + ')[amenity~"^(hospital|clinic)$"];nwr(around:3000,' + c + ')[healthcare=centre];);out center tags;';
   var tries = OVERPASS.map(function (u) {
-    return get(u, 9000, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded' }, UA) })
-      .then(function (r) { return r.text().then(function (t) { try { var d = JSON.parse(t); } catch (e) { throw new Error(u.split('/')[2] + ' ' + r.status + ': ' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 160)); } if (!d.elements) throw new Error('sin datos'); return d.elements; }); }, function (e) { throw new Error(u.split('/')[2] + ': ' + e.message + (e.cause ? ' [' + (e.cause.code || '') + ']' : '')); });
+    return get(u + '?data=' + encodeURIComponent(q), 9000)
+      .then(function (r) { return r.text().then(function (t) { try { var d = JSON.parse(t); } catch (e) { throw new Error(u.split('/')[2] + ' ' + r.status + ': ' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400)); } if (!d.elements) throw new Error('sin datos'); return d.elements; }); }, function (e) { throw new Error(u.split('/')[2] + ': ' + e.message + (e.cause ? ' [' + (e.cause.code || '') + ']' : '')); });
   });
   var els = await Promise.any(tries);
   var pts = els.map(function (e) { var t = e.tags || {}; var y = e.lat || (e.center && e.center.lat), x = e.lon || (e.center && e.center.lon); return y ? { n: t.name || t.brand || '', t: t, y: y, x: x } : null; }).filter(function (o) { return o && o.n; });
