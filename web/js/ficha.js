@@ -307,7 +307,7 @@
     var f = d.fuentes || {}, osm = f.colegios === 'osm' || f.salud === 'osm';
     return 'Fuentes: INE (renta 2024, censo 2026 y viviendas turísticas de mayo de 2026) · Transporte: Consorcio Regional de Transportes de Madrid · '
       + (f.colegios === 'ayto' || f.salud === 'ayto' ? 'Colegios y salud: Ayuntamiento de Madrid, datos abiertos (CC BY 4.0) · ' : '')
-      + 'Supermercados' + (osm ? ', colegios y salud' : '') + ': © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Edificios: Dirección General del Catastro. Minutos andando aproximados (distancia en línea recta más un 25 %).';
+      + 'Supermercados' + (osm ? ', colegios y salud' : '') + ': © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (Nominatim) · Edificios: Dirección General del Catastro. Minutos andando aproximados (distancia en línea recta más un 25 %).';
   }
   var dlRows = function (rows) { return '<dl class="fx-e-z">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</dd></div>'; }).join('') + '</dl>'; };
   function entHtml(d) {

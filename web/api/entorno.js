@@ -1,6 +1,6 @@
 /* Ficha del inmueble · «El entorno»: reúne datos públicos alrededor de un punto.
    GET /api/entorno?lat=&lon=                 → zona (INE), transporte (CRTM), colegios y centros sanitarios (Ayuntamiento de Madrid,
-                                                solo en Madrid capital; fuera, OpenStreetMap) y supermercados (OpenStreetMap).
+                                                solo en Madrid capital; fuera, OpenStreetMap) y supermercados (OpenStreetMap, vía Nominatim).
    GET /api/entorno?lat=&lon=&parte=edificios → año de construcción de los edificios de alrededor (Catastro, INSPIRE). Es la parte lenta.
    La respuesta queda en la caché de Vercel: el mismo punto no se recalcula en días. Si una fuente falla, se devuelve el resto y
    la caché dura minutos para reintentar pronto. */
@@ -11,7 +11,6 @@ var AYTO = {
   edu: 'https://datos.madrid.es/dataset/300614-0-centros-educativos/resource/300614-5-centros-educativos-json/download/300614-5-centros-educativos-json.json',
   med: 'https://datos.madrid.es/dataset/212769-0-atencion-medica/resource/212769-2-atencion-medica-json/download/212769-0-atencion-medica.json'
 };
-var OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 var UA = { 'User-Agent': 'IberSeeker-ficha/1.0 (+https://www.iberseeker.com/ficha)' };
 var mem = {}; /* ficheros del Ayuntamiento en memoria mientras viva la instancia */
 
@@ -140,24 +139,29 @@ function aytoMed(list, p) {
     .concat(nearest(list, p, function (o) { return o.k === 'CentrosEspecialidadesMedicas'; }, 1300, 1).map(lab));
 }
 
-/* ── OpenStreetMap (ODbL): supermercados; colegios y salud fuera de Madrid capital ── */
-async function osm(p) {
-  var c = p.y + ',' + p.x;
-  var q = '[out:json][timeout:10];(nwr(around:800,' + c + ')[shop=supermarket];nwr(around:1500,' + c + ')[amenity~"^(school|kindergarten)$"];nwr(around:3000,' + c + ')[amenity~"^(hospital|clinic)$"];nwr(around:3000,' + c + ')[healthcare=centre];);out center tags;';
-  var tries = OVERPASS.map(function (u) {
-    return get(u + '?data=' + encodeURIComponent(q), 9000)
-      .then(function (r) { return r.text().then(function (t) { try { var d = JSON.parse(t); } catch (e) { throw new Error(u.split('/')[2] + ' ' + r.status + ': ' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400)); } if (!d.elements) throw new Error('sin datos'); return d.elements; }); }, function (e) { throw new Error(u.split('/')[2] + ': ' + e.message + (e.cause ? ' [' + (e.cause.code || '') + ']' : '')); });
-  });
-  var els = await Promise.any(tries);
-  var pts = els.map(function (e) { var t = e.tags || {}; var y = e.lat || (e.center && e.center.lat), x = e.lon || (e.center && e.center.lon); return y ? { n: t.name || t.brand || '', t: t, y: y, x: x } : null; }).filter(function (o) { return o && o.n; });
-  var withT = pts.map(function (o) { return { n: o.n, k: o.t.shop || o.t.amenity || o.t.healthcare || '', y: o.y, x: o.x }; });
-  return {
-    super: nearest(withT, p, function (o) { return o.k === 'supermarket'; }, 800, 3).map(function (o) { delete o.k; return o; }),
-    colegios: nearest(withT, p, function (o) { return o.k === 'school'; }, 1500, 3).map(function (o) { o.tipo = 'Colegio'; delete o.k; return o; }),
-    infantiles: nearest(withT, p, function (o) { return o.k === 'kindergarten'; }, 1500, 1).map(function (o) { o.tipo = 'Escuela infantil'; delete o.k; return o; }),
-    salud: nearest(withT, p, function (o) { return o.k === 'centre' || o.k === 'clinic'; }, 3000, 1).map(function (o) { o.tipo = 'Centro de salud o clínica'; delete o.k; return o; })
-      .concat(nearest(withT, p, function (o) { return o.k === 'hospital'; }, 5000, 1).map(function (o) { o.tipo = 'Hospital'; delete o.k; return o; }))
-  };
+/* ── OpenStreetMap (ODbL) vía Nominatim: supermercados; colegios y salud fuera de Madrid capital.
+   Una consulta por categoría y punto, con pausa de 1 s entre ellas y el resultado en caché (norma de uso de Nominatim). ── */
+var NOMI = 'https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=es&limit=40&bounded=1';
+var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+async function nomi(q, p, R) {
+  var dy = R / 111320, dx = R / (111320 * Math.cos(p.y * Math.PI / 180));
+  var vb = (p.x - dx) + ',' + (p.y + dy) + ',' + (p.x + dx) + ',' + (p.y - dy);
+  var d = await json(NOMI + '&q=' + encodeURIComponent(q) + '&viewbox=' + vb, 8000);
+  return (Array.isArray(d) ? d : []).map(function (o) { return { n: o.name || String(o.display_name || '').split(',')[0], k: o.type, y: +o.lat, x: +o.lon }; }).filter(function (o) { return o.n; });
+}
+var strip = function (t) { return function (o) { if (t) o.tipo = t; delete o.k; return o; }; };
+async function osm(p, madrid) {
+  var out = { super: nearest(await nomi('supermercado', p, 800), p, function (o) { return o.k === 'supermarket'; }, 800, 3).map(strip()) };
+  if (!madrid) {
+    await sleep(1100); var col = await nomi('colegio', p, 1500);
+    await sleep(1100); var sal = await nomi('centro de salud', p, 3000);
+    await sleep(1100); var hos = await nomi('hospital', p, 5000);
+    out.colegios = nearest(col, p, function (o) { return o.k === 'school'; }, 1500, 3).map(strip('Colegio'));
+    out.infantiles = nearest(col, p, function (o) { return o.k === 'kindergarten'; }, 1500, 1).map(strip('Escuela infantil'));
+    out.salud = nearest(sal, p, function (o) { return /^(clinic|doctors|health_centre|centre)$/.test(o.k); }, 3000, 1).map(strip('Centro de salud o clínica'))
+      .concat(nearest(hos, p, function (o) { return o.k === 'hospital'; }, 5000, 1).map(strip('Hospital')));
+  }
+  return out;
 }
 
 /* ── Catastro (INSPIRE): año de construcción de los edificios con viviendas en unos 130 m ── */
@@ -193,14 +197,14 @@ module.exports = async function (req, res) {
       var e = await edificios(p).catch(function () { return null; });
       return send(res, 200, { edificios: e }, e ? 2592000 : 0);
     }
-    var r = await Promise.allSettled([zona(p), transporte(p), osm(p), ayto('edu'), ayto('med')]);
+    var r = await Promise.allSettled([zona(p), transporte(p), osm(p, q.madrid === '1'), ayto('edu'), ayto('med')]);
     var z = val(r[0]), tr = val(r[1]), o = val(r[2]), edu = val(r[3]), med = val(r[4]);
     var madrid = !!(z && z.cmun === '28079') || (!z && q.madrid === '1');
     var out = { punto: p, zona: z, transporte: tr, colegios: null, salud: null, super: o ? o.super : null, fuentes: {} };
     if (madrid && edu) { var ed = aytoEdu(edu, p); out.colegios = { lista: ed.colegios, instituto: ed.institutos[0] || null, infantil: ed.infantiles[0] || null }; out.fuentes.colegios = 'ayto'; }
-    else if (o) { out.colegios = { lista: o.colegios, instituto: null, infantil: o.infantiles[0] || null }; out.fuentes.colegios = 'osm'; }
+    else if (o && o.colegios) { out.colegios = { lista: o.colegios, instituto: null, infantil: o.infantiles[0] || null }; out.fuentes.colegios = 'osm'; }
     if (madrid && med) { out.salud = aytoMed(med, p); out.fuentes.salud = 'ayto'; }
-    else if (o) { out.salud = o.salud; out.fuentes.salud = 'osm'; }
+    else if (o && o.salud) { out.salud = o.salud; out.fuentes.salud = 'osm'; }
     var completo = z && tr && o && (!madrid || (edu && med));
     if (q.debug === '1') out.debug = ['zona', 'transporte', 'osm', 'ayto-edu', 'ayto-med'].map(function (n, i) { return n + ': ' + (r[i].status === 'fulfilled' ? (r[i].value ? 'ok' : 'vacío') : String(r[i].reason && (r[i].reason.errors ? r[i].reason.errors.map(String).join(' / ') : r[i].reason.message || r[i].reason)).slice(0, 300)); });
     send(res, 200, out, completo ? 604800 : 600);
