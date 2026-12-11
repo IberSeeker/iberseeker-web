@@ -41,7 +41,7 @@ async function zona(p) {
     attrs(arc('Viviendas_turísticas_2026M05', 1, p))
   ]);
   var s = val(r[0]), m = val(r[1]), c = val(r[2]), ts = val(r[3]), tm = val(r[4]);
-  if (!s && !c && !ts) return null;
+  if (!s && !c && !ts) { var why = r.map(function (x) { return x.status === 'fulfilled' ? (x.value ? 'ok' : 'vacío') : String(x.reason && x.reason.message || x.reason); }).join(' | '); throw new Error('INE: ' + why); }
   var any = s || c || ts;
   return {
     seccion: any.cusec || null, municipio: any.nmun || null, cmun: any.cumun || null,
@@ -170,6 +170,7 @@ module.exports = async function (req, res) {
     if (madrid && med) { out.salud = aytoMed(med, p); out.fuentes.salud = 'ayto'; }
     else if (o) { out.salud = o.salud; out.fuentes.salud = 'osm'; }
     var completo = z && tr && o && (!madrid || (edu && med));
+    if (q.debug === '1') out.debug = ['zona', 'transporte', 'osm', 'ayto-edu', 'ayto-med'].map(function (n, i) { return n + ': ' + (r[i].status === 'fulfilled' ? (r[i].value ? 'ok' : 'vacío') : String(r[i].reason && (r[i].reason.errors ? r[i].reason.errors.map(String).join(' / ') : r[i].reason.message || r[i].reason)).slice(0, 300)); });
     send(res, 200, out, completo ? 604800 : 600);
   } catch (err) {
     send(res, 500, { error: 'No se pudo calcular el entorno' }, 0);
