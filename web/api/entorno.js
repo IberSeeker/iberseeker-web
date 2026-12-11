@@ -41,7 +41,7 @@ async function zona(p) {
     attrs(arc('Viviendas_turísticas_2026M05', 1, p))
   ]);
   var s = val(r[0]), m = val(r[1]), c = val(r[2]), ts = val(r[3]), tm = val(r[4]);
-  if (!s && !c && !ts) { var why = r.map(function (x) { return x.status === 'fulfilled' ? (x.value ? 'ok' : 'vacío') : String(x.reason && x.reason.message || x.reason); }).join(' | '); throw new Error('INE: ' + why); }
+  if (!s && !c && !ts) { var why = r.map(function (x) { return x.status === 'fulfilled' ? (x.value ? 'ok' : 'vacío') : String(x.reason && x.reason.message || x.reason) + (x.reason && x.reason.cause ? ' [' + (x.reason.cause.code || '') + ' ' + (x.reason.cause.message || '') + ']' : ''); }).join(' | '); throw new Error('INE: ' + why); }
   var any = s || c || ts;
   return {
     seccion: any.cusec || null, municipio: any.nmun || null, cmun: any.cumun || null,
@@ -114,7 +114,7 @@ async function osm(p) {
   var q = '[out:json][timeout:10];(nwr(around:800,' + c + ')[shop=supermarket];nwr(around:1500,' + c + ')[amenity~"^(school|kindergarten)$"];nwr(around:3000,' + c + ')[amenity~"^(hospital|clinic)$"];nwr(around:3000,' + c + ')[healthcare=centre];);out center tags;';
   var tries = OVERPASS.map(function (u) {
     return get(u, 9000, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded' }, UA) })
-      .then(function (r) { return r.text(); }).then(function (t) { var d = JSON.parse(t); if (!d.elements) throw new Error('sin datos'); return d.elements; });
+      .then(function (r) { return r.text().then(function (t) { try { var d = JSON.parse(t); } catch (e) { throw new Error(u.split('/')[2] + ' ' + r.status + ': ' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 160)); } if (!d.elements) throw new Error('sin datos'); return d.elements; }); }, function (e) { throw new Error(u.split('/')[2] + ': ' + e.message + (e.cause ? ' [' + (e.cause.code || '') + ']' : '')); });
   });
   var els = await Promise.any(tries);
   var pts = els.map(function (e) { var t = e.tags || {}; var y = e.lat || (e.center && e.center.lat), x = e.lon || (e.center && e.center.lon); return y ? { n: t.name || t.brand || '', t: t, y: y, x: x } : null; }).filter(function (o) { return o && o.n; });
@@ -163,7 +163,7 @@ module.exports = async function (req, res) {
     }
     var r = await Promise.allSettled([zona(p), transporte(p), osm(p), ayto('edu'), ayto('med')]);
     var z = val(r[0]), tr = val(r[1]), o = val(r[2]), edu = val(r[3]), med = val(r[4]);
-    var madrid = !!(z && z.cmun === '28079');
+    var madrid = !!(z && z.cmun === '28079') || (!z && q.madrid === '1');
     var out = { punto: p, zona: z, transporte: tr, colegios: null, salud: null, super: o ? o.super : null, fuentes: {} };
     if (madrid && edu) { var ed = aytoEdu(edu, p); out.colegios = { lista: ed.colegios, instituto: ed.institutos[0] || null, infantil: ed.infantiles[0] || null }; out.fuentes.colegios = 'ayto'; }
     else if (o) { out.colegios = { lista: o.colegios, instituto: null, infantil: o.infantiles[0] || null }; out.fuentes.colegios = 'osm'; }

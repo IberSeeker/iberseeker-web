@@ -269,10 +269,10 @@
   /* El entorno: /api/entorno reúne INE, Consorcio de Transportes, Ayuntamiento de Madrid y OpenStreetMap; la antigüedad de los
      edificios (Catastro) va aparte porque tarda más. Se guarda por punto para no repetir consultas al cambiar de piso. */
   var entCache = {}, curEnt = null;
-  function entFetch(c) {
+  function entFetch(c, u) {
     var k = c.y.toFixed(5) + ',' + c.x.toFixed(5);
     if (!entCache[k]) {
-      var q = '/api/entorno?lat=' + c.y.toFixed(5) + '&lon=' + c.x.toFixed(5);
+      var q = '/api/entorno?lat=' + c.y.toFixed(5) + '&lon=' + c.x.toFixed(5) + (String(u.del) === '28' && String(u.mun) === '900' ? '&madrid=1' : '');
       var j = function (url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
       entCache[k] = { main: j(q).catch(function () { return null; }), ed: j(q + '&parte=edificios').then(function (d) { return d && d.edificios; }).catch(function () { return null; }) };
     }
@@ -323,7 +323,7 @@
   function loadEntorno(u, c, my) {
     var sec = $('#fx-ent', box); curEnt = null; if (!sec) return;
     if (!c) { sec.hidden = true; return; }
-    var e = entFetch(c); curEnt = e;
+    var e = entFetch(c, u); curEnt = e;
     e.main.then(function (d) {
       var s = $('#fx-ent', box); if (my !== mapSeq || !s) return;
       if (!d) { s.innerHTML = '<h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Ahora mismo no podemos consultar los datos del entorno. Vuelve a intentarlo en unos minutos.</p>'; return; }
