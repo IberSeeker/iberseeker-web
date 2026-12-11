@@ -209,9 +209,11 @@
       + '</header>'
       + (u.multi ? '<div class="fx-multi"><p><b>En el Catastro este edificio es un único inmueble</b>: sus ' + own.length + ' elementos comparten la misma referencia. ¿Cuál es el tuyo?</p>'
         + '<label class="loc-k" for="fx-part">Planta y puerta</label><select id="fx-part">' + opts + '</select></div>' : '')
+      + '<h3 class="fx-sec">El inmueble</h3>'
       + '<div class="fx-key"><div class="fx-m2"><span>Superficie construida</span><b>' + fm(m2) + ' m²</b>' + (m2note ? '<small>' + esc(m2note) + '</small>' : '') + '</div>'
       + '<dl class="fx-grid">' + cards.map(function (r) { return '<div' + (r[3] ? ' class="' + r[3] + '"' : '') + '><dt>' + r[0] + '</dt><dd>' + r[1] + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</dd></div>'; }).join('') + '</dl></div>'
       + '<p class="fx-more">' + esc(more) + '</p>'
+      + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
       + '<div class="fx-act"><button type="button" class="btn" data-fx="pdf">Descargar ficha (PDF)</button><button type="button" class="btn line" data-fx="share">Compartir</button></div>'
       + '<p class="fx-sep">O por separado: <button type="button" class="fx-lk" data-fx="pdf1">solo la ficha</button> · <a href="' + pdfOff + '&dl=1">solo el PDF oficial del Catastro</a></p>'
       + '<p class="fx-no">¿No es tu inmueble o los datos no cuadran? <a target="_blank" rel="noopener" href="' + waLink('Hola, la ficha del Catastro no me cuadra.\n· Ref. catastral: ' + u.ref + '\n· Dirección: ' + [addr, where].filter(Boolean).join(', ') + '\n· Lo que no cuadra: ') + '">Escríbenos</a></p>'
@@ -251,7 +253,8 @@
   function loadMap(u) {
     var my = ++mapSeq, pc = u.ref.slice(0, 14); curMap = null;
     var show = function (c) {
-      if (my !== mapSeq || !c) return;
+      if (my !== mapSeq) return;
+      loadEntorno(u, c, my); if (!c) return;
       var m = mapUrls(c, u); m.c = c; var fig = $('.fx-map', box); if (!fig) return;
       var a = new Image(), b = new Image(), n = 0, ok = function () { if (++n === 2 && my === mapSeq) { curMap = m; fig.hidden = false; } };
       a.alt = 'Vista aérea de la parcela'; b.alt = ''; a.onload = b.onload = ok; a.onerror = function () { if (my === mapSeq) fig.hidden = true; };
@@ -261,6 +264,74 @@
     cget('COVCCoordenadas.svc/json/Consulta_CPMRC?SRS=EPSG:4326&RefCat=' + pc, function (d) {
       var g = d && d.Consulta_CPMRCResult && d.Consulta_CPMRCResult.coordenadas; g = g && g.coord && [].concat(g.coord)[0]; g = g && g.geo;
       var c = g && +g.xcen && +g.ycen ? { x: +g.xcen, y: +g.ycen } : null; if (c) coordCache[pc] = c; show(c);
+    });
+  }
+  /* El entorno: /api/entorno reúne INE, Consorcio de Transportes, Ayuntamiento de Madrid y OpenStreetMap; la antigüedad de los
+     edificios (Catastro) va aparte porque tarda más. Se guarda por punto para no repetir consultas al cambiar de piso. */
+  var entCache = {}, curEnt = null;
+  function entFetch(c) {
+    var k = c.y.toFixed(5) + ',' + c.x.toFixed(5);
+    if (!entCache[k]) {
+      var q = '/api/entorno?lat=' + c.y.toFixed(5) + '&lon=' + c.x.toFixed(5);
+      var j = function (url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
+      entCache[k] = { main: j(q).catch(function () { return null; }), ed: j(q + '&parte=edificios').then(function (d) { return d && d.edificios; }).catch(function () { return null; }) };
+    }
+    return entCache[k];
+  }
+  var pctS = function (v) { return v == null ? '—' : (v < 1 ? String(Math.round(v * 10) / 10).replace('.', ',') : String(Math.round(v))) + ' %'; };
+  var linesS = function (o) { var l = String(o.lineas || '').split(',').filter(Boolean); return (o.modo === 'Metro' ? l.map(function (x) { return 'L' + x; }) : l).join(' · '); };
+  function entRows(d) {
+    var tr = d.transporte ? d.transporte.map(function (o) { return [o.nombre, o.modo + (linesS(o) ? ' · ' + linesS(o) : '') + (o.accesible ? ' · accesible' : ''), o.min]; }) : null;
+    var co = d.colegios ? d.colegios.lista.map(function (o) { return [o.nombre, o.tipo, o.min]; })
+      .concat(d.colegios.instituto ? [[d.colegios.instituto.nombre, 'Instituto', d.colegios.instituto.min]] : [])
+      .concat(d.colegios.infantil ? [[d.colegios.infantil.nombre, d.colegios.infantil.tipo, d.colegios.infantil.min]] : []) : null;
+    var sa = d.salud ? d.salud.map(function (o) { return [o.nombre, o.tipo, o.min]; }) : null;
+    var su = d.super ? d.super.map(function (o) { return [o.nombre, '', o.min]; }) : null;
+    return [['Transporte', tr, 'Sin Metro ni Cercanías a menos de 1,5 km'], ['Colegios', co, 'Sin colegios a menos de 1,5 km'], ['Salud', sa, 'Sin centros sanitarios cerca'], ['Supermercados', su, 'Sin supermercados a menos de 800 m']];
+  }
+  function zonaRows(z) {
+    var mun = z.municipio || 'Municipio';
+    return [
+      ['Renta media por hogar', z.renta && z.renta.hogar ? fm(z.renta.hogar) + ' € al año' : '—', z.rentaMun && z.rentaMun.hogar ? mun + ': ' + fm(z.rentaMun.hogar) + ' €' : ''],
+      ['Perfil de edad', z.edad ? pctS(z.edad.menores18) + ' menores de 18 · ' + pctS(z.edad.mayores65) + ' mayores de 65' : '—', z.edadMun ? mun + ': ' + pctS(z.edadMun.menores18) + ' · ' + pctS(z.edadMun.mayores65) : ''],
+      ['Vecinos', z.vecinos ? fm(z.vecinos) + ' personas' : '—', 'En su sección censal'],
+      ['Pisos turísticos', z.turisticas ? pctS(z.turisticas.pct) + ' de las viviendas' : '—', z.turisticasMun ? mun + ': ' + pctS(z.turisticasMun.pct) : '']
+    ];
+  }
+  function edRows(b, u) {
+    return [['Año típico de construcción', String(b.mediana), 'Mediana de ' + fm(b.n) + ' edificios a unos ' + b.radio + ' m'],
+      ['Anteriores a 1980', b.antes1980 + ' %', 'Solo edificios con viviendas'],
+      ['Este edificio', u.ant ? String(u.ant) : '—', 'Según el Catastro']];
+  }
+  function entSrc(d) {
+    var f = d.fuentes || {}, osm = f.colegios === 'osm' || f.salud === 'osm';
+    return 'Fuentes: INE (renta 2024, censo 2026 y viviendas turísticas de mayo de 2026) · Transporte: Consorcio Regional de Transportes de Madrid · '
+      + (f.colegios === 'ayto' || f.salud === 'ayto' ? 'Colegios y salud: Ayuntamiento de Madrid, datos abiertos (CC BY 4.0) · ' : '')
+      + 'Supermercados' + (osm ? ', colegios y salud' : '') + ': © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Edificios: Dirección General del Catastro. Minutos andando aproximados (distancia en línea recta más un 25 %).';
+  }
+  var dlRows = function (rows) { return '<dl class="fx-e-z">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</dd></div>'; }).join('') + '</dl>'; };
+  function entHtml(d) {
+    return '<p class="fx-ent-intro">Lo que hay cerca y cómo es la zona, con datos oficiales.</p><div class="fx-e-grid">'
+      + entRows(d).map(function (c) {
+        return '<div class="fx-e-card"><h4>' + c[0] + '</h4>' + (c[1] === null ? '<p class="fx-e-na">No disponible ahora</p>' : c[1].length ? '<ul>' + c[1].map(function (r) {
+          return '<li><span class="fx-e-n">' + esc(r[0]) + (r[1] ? '<small>' + esc(r[1]) + '</small>' : '') + '</span><b>' + r[2] + ' min</b></li>'; }).join('') + '</ul>' : '<p class="fx-e-na">' + c[2] + '</p>') + '</div>';
+      }).join('') + '</div>'
+      + '<h4 class="fx-e-h">La zona</h4>' + (d.zona ? dlRows(zonaRows(d.zona)) : '<p class="fx-e-na">No disponible ahora</p>')
+      + '<h4 class="fx-e-h">Los edificios de alrededor</h4><div id="fx-ent-b"><p class="fx-ent-load">Calculando con el Catastro… tarda unos segundos.</p></div>'
+      + '<p class="fx-e-src">' + entSrc(d) + '</p>';
+  }
+  function loadEntorno(u, c, my) {
+    var sec = $('#fx-ent', box); curEnt = null; if (!sec) return;
+    if (!c) { sec.hidden = true; return; }
+    var e = entFetch(c); curEnt = e;
+    e.main.then(function (d) {
+      var s = $('#fx-ent', box); if (my !== mapSeq || !s) return;
+      if (!d) { s.innerHTML = '<h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Ahora mismo no podemos consultar los datos del entorno. Vuelve a intentarlo en unos minutos.</p>'; return; }
+      s.innerHTML = '<h3 class="fx-sec">El entorno</h3>' + entHtml(d);
+      e.ed.then(function (b) {
+        var t = $('#fx-ent-b', box); if (my !== mapSeq || !t) return;
+        t.innerHTML = !b ? '<p class="fx-e-na">No disponible ahora</p>' : !b.n ? '<p class="fx-e-na">El Catastro no tiene edificios con viviendas a unos ' + b.radio + ' m.</p>' : dlRows(edRows(b, u));
+      });
     });
   }
   /* Certificado: misma tabla que el extra de Packs (site.js): 99 / 119 / 139 / 159 / 179 € por tramo; casas y chalés +50 €. «Desde»: sin el desplazamiento del técnico. */
@@ -370,6 +441,50 @@
     /* Pie */
     var f1 = san('Ficha online: ' + link.replace(/^https?:\/\//, '')); txt(f1, M, M + 14, H, 8, C.green, CW); linkAt(M, M + 11, Math.min(CW, H.widthOfTextAtSize(f1, 8)), 11, link);
     txt('Datos públicos de la Dirección General del Catastro (no protegidos), sin validez legal · IberSeeker Visual · Fotografía, vídeo y dron inmobiliario en Madrid', M, M, H, 6.5, C.muted, CW);
+    /* Página 2: El entorno (si ya están los datos; se esperan unos segundos como mucho) */
+    var wait = function (pr, ms) { return Promise.race([pr, new Promise(function (r) { setTimeout(function () { r(null); }, ms); })]); };
+    var ent = curEnt ? await wait(curEnt.main, 12000) : null, edi = ent && curEnt ? await wait(curEnt.ed, 15000) : null;
+    if (ent) {
+      pg = doc.addPage([W, Hh]); y = Hh - M;
+      if (logo) { var lh2 = 30; pg.drawImage(logo, { x: M, y: y - lh2, width: lh2 * logo.width / logo.height, height: lh2 }); }
+      var e3 = spaced('El entorno'); txt(e3, W - M - HB.widthOfTextAtSize(e3, 7.5), y - 12, HB, 7.5, C.gold);
+      var e4 = san([addr, p ? partWhere(p) : ''].filter(Boolean).join(', ')); txt(e4, W - M - Math.min(CW - 120, H.widthOfTextAtSize(e4, 8.5)), y - 25, H, 8.5, C.muted, CW - 120);
+      y -= 46; hr(y, .8); y -= 30;
+      txt('El entorno', M, y, TR, 24, C.green); y -= 18;
+      txt('Lo que hay cerca y cómo es la zona, con datos oficiales. Minutos andando aproximados.', M, y, H, 9.5, C.muted, CW); y -= 24;
+      var cw2 = (CW - 24) / 2, rowsE = entRows(ent);
+      for (var ci = 0; ci < rowsE.length; ci += 2) {
+        var top2 = y, low = y;
+        [rowsE[ci], rowsE[ci + 1]].forEach(function (c, k) {
+          if (!c) return; var x = M + k * (cw2 + 24), yy = top2;
+          txt(spaced(c[0]), x, yy, HB, 6.5, C.muted); yy -= 6; pg.drawLine({ start: { x: x, y: yy }, end: { x: x + cw2, y: yy }, thickness: .6, color: C.line }); yy -= 14;
+          if (c[1] === null) { txt('No disponible ahora', x, yy, H, 9.5, C.muted); yy -= 16; }
+          else if (!c[1].length) { txt(c[2], x, yy, H, 9.5, C.muted, cw2); yy -= 16; }
+          else c[1].forEach(function (r) {
+            var mi = r[2] + ' min', mw = HB.widthOfTextAtSize(mi, 9.5);
+            txt(r[0], x, yy, H, 10, C.ink, cw2 - mw - 10); txt(mi, x + cw2 - mw, yy, HB, 9.5, C.green);
+            if (r[1]) { txt(r[1], x, yy - 11, H, 7.5, C.muted, cw2 - mw - 10); yy -= 25; } else yy -= 16;
+          });
+          low = Math.min(low, yy);
+        });
+        y = low - 14;
+      }
+      var stat = function (title, rows3, cols) {
+        txt(spaced(title), M, y, HB, 6.5, C.muted); y -= 6; hr(y, .6); y -= 16;
+        var cwS = (CW - (cols - 1) * 16) / cols, yy0 = y, lowS = y;
+        rows3.forEach(function (r, i) {
+          var x = M + (i % cols) * (cwS + 16), yy = yy0 - Math.floor(i / cols) * 46;
+          txt(r[0], x, yy, HB, 7.5, C.muted, cwS); txt(r[1], x, yy - 15, H, 11, C.ink, cwS); if (r[2]) txt(r[2], x, yy - 27, H, 7.5, C.muted, cwS);
+          lowS = Math.min(lowS, yy - 34);
+        });
+        y = lowS - 12;
+      };
+      if (ent.zona) stat('La zona', zonaRows(ent.zona), 2);
+      if (edi && edi.n) stat('Los edificios de alrededor', edRows(edi, u), 3);
+      var src = entSrc(ent).replace(/<[^>]+>/g, '');
+      var sl = wrap(src, H, 6.5, CW).slice(0, 4); sl.forEach(function (l, i) { txt(l, M, M + 22 + (sl.length - 1 - i) * 8.5, H, 6.5, C.muted); });
+      txt('Datos públicos, sin validez legal · IberSeeker Visual · Fotografía, vídeo y dron inmobiliario en Madrid', M, M, H, 6.5, C.muted, CW);
+    }
     /* Detrás, el PDF oficial del Catastro */
     var official = false;
     if (off && off.byteLength > 1000 && String.fromCharCode.apply(null, new Uint8Array(off.slice(0, 5))) === '%PDF-') {
