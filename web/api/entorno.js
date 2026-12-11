@@ -88,9 +88,9 @@ async function zona(p) {
 
 /* ── CRTM: estaciones de Metro, Cercanías y Metro Ligero a menos de 1,5 km ── */
 async function transporte(p) {
-  var modos = [['M4_Red', 'Metro'], ['M5_Red', 'Cercanías'], ['M10_Red', 'Metro Ligero']];
+  var modos = [['M4_Red', 'Metro', 1500], ['M5_Red', 'Cercanías', 2500], ['M10_Red', 'Metro Ligero', 1500]];
   var r = await Promise.allSettled(modos.map(function (m) {
-    return json(CRTM + m[0] + '/FeatureServer/0/query?geometry=' + p.x + ',' + p.y + '&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&distance=1500&units=esriSRUnit_Meter&outFields=DENOMINACION,LINEAS,GRADOACCESIBILIDAD&returnGeometry=true&outSR=4326&f=json', 8000);
+    return json(CRTM + m[0] + '/FeatureServer/0/query?geometry=' + p.x + ',' + p.y + '&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&distance=' + m[2] + '&units=esriSRUnit_Meter&outFields=DENOMINACION,LINEAS,GRADOACCESIBILIDAD&returnGeometry=true&outSR=4326&f=json', 8000);
   }));
   var out = {}, ok = false;
   r.forEach(function (x, i) {
@@ -147,7 +147,7 @@ async function nomi(q, p, R) {
   var dy = R / 111320, dx = R / (111320 * Math.cos(p.y * Math.PI / 180));
   var vb = (p.x - dx) + ',' + (p.y + dy) + ',' + (p.x + dx) + ',' + (p.y - dy);
   var d = await json(NOMI + '&q=' + encodeURIComponent(q) + '&viewbox=' + vb, 8000);
-  return (Array.isArray(d) ? d : []).map(function (o) { return { n: o.name || String(o.display_name || '').split(',')[0], k: o.type, y: +o.lat, x: +o.lon }; }).filter(function (o) { return o.n; });
+  return (Array.isArray(d) ? d : []).map(function (o) { return { n: String(o.name || '').trim(), k: o.type, y: +o.lat, x: +o.lon }; }).filter(function (o) { return o.n; }); /* sin nombre propio, fuera */
 }
 var strip = function (t) { return function (o) { if (t) o.tipo = t; delete o.k; return o; }; };
 async function osm(p, madrid) {
@@ -156,9 +156,11 @@ async function osm(p, madrid) {
     await sleep(1100); var col = await nomi('colegio', p, 1500);
     await sleep(1100); var sal = await nomi('centro de salud', p, 3000);
     await sleep(1100); var hos = await nomi('hospital', p, 5000);
-    out.colegios = nearest(col, p, function (o) { return o.k === 'school'; }, 1500, 3).map(strip('Colegio'));
+    var noCole = /adult|EPA\b|autoescuela|idioma|academia|m[úu]sica|danza|conducci|formaci[óo]n|oposici|universidad|guarder/i;
+    out.colegios = nearest(col, p, function (o) { return o.k === 'school' && !noCole.test(o.n); }, 1500, 3).map(strip('Colegio'));
     out.infantiles = nearest(col, p, function (o) { return o.k === 'kindergarten'; }, 1500, 1).map(strip('Escuela infantil'));
-    out.salud = nearest(sal, p, function (o) { return /^(clinic|doctors|health_centre|centre)$/.test(o.k); }, 3000, 1).map(strip('Centro de salud o clínica'))
+    var cs = nearest(sal, p, function (o) { return /centro de salud|consultorio/i.test(o.n); }, 3000, 1).map(strip('Centro de salud'));
+    out.salud = (cs.length ? cs : nearest(sal, p, function (o) { return /^(clinic|doctors|health_centre|centre)$/.test(o.k); }, 3000, 1).map(strip('Centro de salud o clínica')))
       .concat(nearest(hos, p, function (o) { return o.k === 'hospital'; }, 5000, 1).map(strip('Hospital')));
   }
   return out;

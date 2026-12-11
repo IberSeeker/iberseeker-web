@@ -287,7 +287,7 @@
       .concat(d.colegios.infantil ? [[d.colegios.infantil.nombre, d.colegios.infantil.tipo, d.colegios.infantil.min]] : []) : null;
     var sa = d.salud ? d.salud.map(function (o) { return [o.nombre, o.tipo, o.min]; }) : null;
     var su = d.super ? d.super.map(function (o) { return [o.nombre, '', o.min]; }) : null;
-    return [['Transporte', tr, 'Sin Metro ni Cercanías a menos de 1,5 km'], ['Colegios', co, 'Sin colegios a menos de 1,5 km'], ['Salud', sa, 'Sin centros sanitarios cerca'], ['Supermercados', su, 'Sin supermercados a menos de 800 m']];
+    return [['Transporte', tr, 'Sin Metro a menos de 1,5 km ni Cercanías a menos de 2,5 km'], ['Colegios', co, 'Sin colegios a menos de 1,5 km'], ['Salud', sa, 'Sin centros sanitarios cerca'], ['Supermercados', su, 'Sin supermercados a menos de 800 m']];
   }
   function zonaRows(z) {
     var mun = z.municipio || 'Municipio';
