@@ -746,14 +746,46 @@ main { padding-top: 0; }
 .fx-parts { list-style: none; margin: -10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 18px; font-size: 14px; }
 .fx-parts li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .fx-parts li span:nth-child(2) { color: var(--muted); }
+/* Ficha v2 (11/12): mapa, superficie destacada, tarjetas, 2 botones */
+.fx-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+@media (min-width: 900px) { .fx-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; column-gap: 28px; } }
+.fx-map { margin: 0; display: grid; gap: 6px; }
+.fx-map-i { position: relative; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: #dfe3da; border: 1px solid var(--line); }
+.fx-map-i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fx-map figcaption { font-size: 11.5px; color: var(--muted); }
+.fx-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 860px) { .fx-key { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); } }
+.fx-m2 { background: var(--green); color: var(--ivory); border-radius: 12px; padding: 18px 20px; display: grid; gap: 4px; align-content: center; }
+.fx-m2 span { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-soft); }
+.fx-m2 b { font-family: var(--display); font-weight: 500; font-size: clamp(42px, 6vw, 58px); line-height: 1; }
+.fx-m2 small { font-size: 12.5px; line-height: 1.4; color: rgba(250, 248, 243, .78); }
+.fx-key .fx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fx-key .fx-grid .fx-rc { grid-column: 1 / -1; }
+.fx-key .fx-grid .fx-rc dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.fx-key .fx-grid .fx-rc .fx-copy { display: inline-block; margin: 0; }
+.fx-key .fx-grid .fx-rc small { flex-basis: 100%; margin: 0; }
+.fx-more { margin: -10px 0 0; font-size: 13.5px; color: var(--muted); }
+.fx-act .btn[data-fx="pdf"]::before { content: '↓'; margin-right: 8px; }
+.fx-act .btn:disabled { opacity: .7; cursor: progress; }
+.fx-sep { margin: -12px 0 0; font-size: 13px; color: var(--muted); }
+.fx-lk, .fx-sep a { font: inherit; color: var(--green); font-weight: 600; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fx-lk:disabled { color: var(--muted); cursor: progress; }
+.fx-multi { display: grid; gap: 8px; }
+.fx-multi select { width: 100%; max-width: 520px; font: inherit; font-size: 15px; padding: 12px 40px 12px 16px; border: 1px solid var(--green); border-radius: 14px; background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23123f35' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 16px center; color: var(--ink); -webkit-appearance: none; appearance: none; cursor: pointer; }
+.fx-multi select:focus { outline: none; box-shadow: 0 0 0 3px rgba(18, 63, 53, .12); }
+.fx-all { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+.fx-all summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--green); }
+.fx-all .fx-parts { margin: 12px 0 0; }
+.fx { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 520px) { .fx-act .btn { flex: 1 1 100%; justify-content: center; } }
+.fx .btn { white-space: normal; text-align: center; }
 @media print {
-  .top, .menu, .menu-close, .foot, .mbar, .phead, .fx-q, #fx-msg, .fx-act, .fx-docs, .fx-plano, .fx-cee, .fx-cta, .fx-src, .fx-copy { display: none !important; }
+  .top, .menu, .menu-close, .foot, .mbar, .phead, .fx-q, #fx-msg, .fx-act, .fx-sep, .fx-all, .fx-multi label, .fx-multi select, .fx-docs, .fx-plano, .fx-cee, .fx-cta, .fx-src, .fx-copy { display: none !important; }
   body { background: #fff; }
   .view { padding-top: 0 !important; animation: none !important; }
   .fx { border: 0; padding: 0; margin: 0; max-width: none; }
   .fx-logo { display: block; position: absolute; top: 0; right: 0; width: 110px; height: auto; }
   .fx-h { padding-right: 130px; }
-  .fx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fx-print { display: block; margin: 0; font-size: 10px; color: #555; }
 }
 /* Packs: bloque único «Tu inmueble» (10/12) */

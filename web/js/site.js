@@ -262,7 +262,7 @@
         catMsg('<span class="ti-ok">Según el Catastro: <b>' + fm(c.sfc) + ' m² construidos</b> · ' + c.uso + (c.lbl !== 'Inmueble' ? ' · ' + c.lbl : '') + '</span>'
           + '<small>Ref. catastral ' + c.ref + ' · Precio para el tramo «' + SIZES[tierOf(c.sfc)] + '»</small>'
           + (c.res && !c.part ? '<span class="ti-tipo">Tipo <button type="button" class="chip" data-ctipo="piso" aria-pressed="' + (st.tipo === 'piso') + '">Piso</button><button type="button" class="chip" data-ctipo="casa" aria-pressed="' + (st.tipo === 'casa') + '">Casa o chalé</button></span>' + (st.tipo === 'casa' ? '<small>En casas y chalés, el certificado energético tiene otra tarifa.</small>' : '') : '')
-          + '<span class="ti-acts"><a class="btn line" href="/ficha?ref=' + c.ref + '">Ver la ficha completa del inmueble</a></span>'
+          + '<span class="ti-acts"><a class="btn line" href="/ficha?ref=' + c.ref + (c.pk ? '&p=' + encodeURIComponent(c.pk) : '') + '">Ver la ficha completa del inmueble</a></span>'
           + '<button type="button" class="cat-no">¿No es tu inmueble o los metros no cuadran?</button>'
           + '<button type="button" class="cat-go">' + (st.loc ? 'Listo: tus precios ya están calculados.' : 'Listo: precios calculados con esta superficie.') + ' <b>Ver precios ↓</b></button>', 'ok');
       }
@@ -429,7 +429,7 @@
       render();
     }
     function catApply(u, casaLike) {
-      st.cat = { ref: u.ref, sfc: u.sfc, uso: cUso(u.uso), lbl: cLabel(u) + (u.part ? ' (edificio sin pisos separados)' : ''), res: /residen/i.test(u.uso), part: !!u.part };
+      st.cat = { ref: u.ref, sfc: u.sfc, uso: cUso(u.uso), lbl: cLabel(u) + (u.part ? ' (edificio sin pisos separados)' : ''), res: /residen/i.test(u.uso), part: !!u.part, pk: u.part ? [u.es || '', u.pt || '', u.pu || '', String(u.lcd || '').toLowerCase().replace(/[^a-z]/g, '')].join('-') : '' };
       st.whole = null; exits(false);
       st.size = tierOf(u.sfc);
       st.tipo = /residen/i.test(u.uso) ? (casaLike ? 'casa' : 'piso') : 'local';
@@ -495,7 +495,7 @@
             var wd = catWholeData;
             if (!wd.parts.length) { catEscape('Este edificio es un único inmueble en el Catastro.', wd.ref); catWholeData = wd; return; }
             st.cat = null; st.whole = null; exits(false);
-            var pu = wd.parts.map(function (c) { return { ref: wd.ref, bq: '', es: c.es, pt: c.pt, pu: c.pu, uso: /vivienda/i.test(c.lcd) ? 'Residencial' : /oficin/i.test(c.lcd) ? 'Oficinas' : 'Comercial', sfc: c.m, dir: wd.dir, muni: wd.muni, part: true }; });
+            var pu = wd.parts.map(function (c) { return { ref: wd.ref, bq: '', es: c.es, pt: c.pt, pu: c.pu, uso: /vivienda/i.test(c.lcd) ? 'Residencial' : /oficin/i.test(c.lcd) ? 'Oficinas' : 'Comercial', lcd: c.lcd, sfc: c.m, dir: wd.dir, muni: wd.muni, part: true }; });
             pu.sort(function (a, b) { return cmp(a.es, b.es) || cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); });
             catUnits = pu; catUnits.casaLike = false; fillSel(pu, ' en este edificio'); catBox.hidden = false;
             catMsg('Elige tu planta y puerta en la lista. Como el edificio es un único inmueble en el Catastro, los metros de cada piso no incluyen zonas comunes.<button type="button" class="cat-opt cat-back" data-w="todo">No, es el edificio completo</button>', 'esc');

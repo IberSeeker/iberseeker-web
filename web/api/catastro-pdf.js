@@ -1,6 +1,6 @@
 /* Ficha del inmueble: abre en el navegador el PDF «Consulta descriptiva y gráfica» de la Sede del Catastro.
    El Catastro lo sirve como descarga (Content-Disposition: attachment); aquí se reenvía igual pero «inline», para verlo
-   antes de descargarlo. Son datos catastrales no protegidos (sin titular ni valor). Si algo falla, redirige al enlace original. */
+   antes de descargarlo (con &dl=1 se fuerza la descarga). Son datos catastrales no protegidos (sin titular ni valor). Si algo falla, redirige al enlace original. */
 module.exports = async function (req, res) {
   var q = req.query || {};
   var ref = String(q.ref || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
@@ -17,7 +17,7 @@ module.exports = async function (req, res) {
     var buf = Buffer.from(await r.arrayBuffer());
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'inline; filename="Catastro_' + ref + '.pdf"');
+    res.setHeader('Content-Disposition', (q.dl === '1' ? 'attachment' : 'inline') + '; filename="Catastro_' + ref + '.pdf"');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.end(buf);
   } catch (e) {

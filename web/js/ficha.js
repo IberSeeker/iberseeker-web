@@ -9,7 +9,7 @@
   var CAT = 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/';
   var SEDE = 'https://www1.sedecatastro.gob.es/';
   var box = $('#fx'), msg = $('#fx-msg'), sel = $('#fx-sel'), selBox = $('#fx-cat');
-  var units = [], cseq = 0, cur = null;
+  var units = [], cseq = 0, cur = null, preP = '';
 
   var norm = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); };
   var tc = function (t) { return t.toLowerCase().replace(/(^|[\s,(\/-])([a-záéíóúüñ])/g, function (m, a, b) { return a + b.toUpperCase(); }).replace(/ (De|Del|La|Las|Los|Y|E)(?= )/g, function (w) { return w.toLowerCase(); }); };
@@ -50,7 +50,7 @@
     var r = d && d.consulta_dnprcResult; if (!r || r.lerr) return null;
     if (r.bico && r.bico.bi) {
       var bi = r.bico.bi, u = cUnit(bi.idbi.rc, bi.dt, bi.debi), f = r.bico.finca || {};
-      u.cons = [].concat(r.bico.lcons || []).map(function (c) { var li = (c.dt && c.dt.lourb && c.dt.lourb.loint) || {}; return { n: c.lcd || '', m: num(c.dfcons && c.dfcons.stl), pt: li.pt || '', pu: li.pu || '' }; }).filter(function (c) { return c.m; });
+      u.cons = [].concat(r.bico.lcons || []).map(function (c) { var li = (c.dt && c.dt.lourb && c.dt.lourb.loint) || {}; return { n: c.lcd || '', m: num(c.dfcons && c.dfcons.stl), es: li.es || '', pt: li.pt || '', pu: li.pu || '' }; }).filter(function (c) { return c.m; });
       u.parcela = num(f.dff && f.dff.ss); u.ltp = f.ltp || ''; u.ldt = bi.ldt || '';
       u.dh = /con varios inmuebles|division horizontal\)/i.test(u.ltp) && !/sin divisi/i.test(u.ltp);
       var pp = {}; u.cons.forEach(function (c) { if ((c.pt || c.pu) && !/comunes/i.test(c.n)) pp[c.pt + '|' + c.pu] = 1; });
@@ -119,7 +119,7 @@
     });
   }
   function listUnits(r) {
-    if (r.one) { selBox.hidden = true; return render(r.u[0]); }
+    if (r.one) { selBox.hidden = true; var u0 = r.u[0], pp = preP && u0.multi ? (u0.cons || []).filter(function (c) { return pKey(c) === preP; })[0] : null; preP = ''; return render(u0, pp || null); }
     units = r.u.slice().sort(function (a, b) { return cmp(a.bq, b.bq) || cmp(a.es, b.es) || cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); });
     var groups = [], last = null;
     units.forEach(function (u, i) { var k = [u.bq, u.es, u.pt].join('|'); if (k !== last) { groups.push({ l: [u.bq ? 'Bloque ' + u.bq : '', u.es ? 'Esc. ' + u.es : '', cPlanta(u.pt) ? 'Planta ' + cPlanta(u.pt) : ''].filter(Boolean).join(' · ') || 'Inmuebles', o: [] }); last = k; } groups[groups.length - 1].o.push(i); });
@@ -144,7 +144,8 @@
       if (!r || !r.u.length) { escape('No encontramos esa referencia en el Catastro. Revísala en el recibo del IBI.', ref); return; }
       if (!r.one) { listUnits(r); return; }
       selBox.hidden = selBox.hidden || !units.some(function (u) { return u.ref === r.u[0].ref; });
-      render(r.u[0]);
+      var u0 = r.u[0], pp = preP && u0.multi ? (u0.cons || []).filter(function (c) { return pKey(c) === preP; })[0] : null; preP = '';
+      render(u0, pp || null);
     });
   }
   $('#fx-ref-f').addEventListener('submit', function (e) {
@@ -156,43 +157,63 @@
   });
 
   /* Ficha */
-  function render(u) {
-    cur = u; say('');
-    var addr = cAddr(u), where = cLabel(u), muni = tc(u.muni || '');
+  var curPart = null, curMap = null, mapSeq = 0, coordCache = {};
+  /* Clave legible de un piso dentro de un edificio sin división horizontal (va en el enlace: &p=…). Misma fórmula en Packs (site.js). */
+  var pKey = function (c) { return [c.es || '', c.pt || '', c.pu || '', String(c.n || '').toLowerCase().replace(/[^a-z]/g, '')].join('-'); };
+  var isCommon = function (c) { return /comunes/i.test(c.n); };
+  var refUrl = function (u, p) { return '/ficha?ref=' + u.ref + (p ? '&p=' + encodeURIComponent(pKey(p)) : ''); };
+  function sortParts(l) { return l.slice().sort(function (a, b) { return cmp(a.es, b.es) || cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); }); }
+  function partWhere(p) { return [p.es ? 'Esc. ' + p.es : '', cWhere(p.pt, p.pu)].filter(Boolean).join(' · '); }
+
+  function render(u, part) {
+    cur = u; curPart = part || null; say('');
+    var addr = cAddr(u), muni = tc(u.muni || ''), cpm = [u.cp, muni].filter(Boolean).join(' ');
+    var parts = u.multi ? sortParts(u.cons) : [], own = parts.filter(function (c) { return !isCommon(c); });
+    var where = part ? partWhere(part) : cLabel(u);
     var cons = u.multi ? '' : (u.cons || []).map(function (c) { return consName(c.n) + ' ' + fm(c.m) + ' m²'; }).join(' · ');
-    var parts = u.multi ? u.cons.slice().sort(function (a, b) { return cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); }) : [];
     var q = 'del=' + u.del + '&mun=' + u.mun;
-    /* El Catastro envía el PDF como descarga; /api/catastro-pdf lo abre en el navegador (si falla, redirige al enlace original) */
-    var pdfView = '/api/catastro-pdf?ref=' + u.ref + '&' + q;
+    var pdfOff = '/api/catastro-pdf?ref=' + u.ref + '&' + q;
     var map = SEDE + 'Cartografia/mapa.aspx?' + q + '&refcat=' + u.ref + '&final=&ZV=NO&anyoZV=';
-    var sede = SEDE + 'CYCBienInmueble/OVCConCiud.aspx?' + q + '&UrbRus=U&RefC=' + u.ref + '&from=nuevoVisor&ZV=NO';
-    var res = /residen/i.test(u.uso);
-    var rows = [
-      ['Referencia catastral', '<span class="fx-ref">' + u.ref + '</span> <button type="button" class="fx-copy" data-copy="' + u.ref + '">Copiar</button>'],
-      ['Superficie construida', '<b>' + fm(u.sfc) + ' m²</b>' + (u.multi ? '<small>Edificio completo</small>' : cons ? '<small>' + esc(cons) + '</small>' : '')],
-      ['Uso', cUso(u.uso) + (cUso(u.uso) !== u.uso && u.uso ? ' <small>' + esc(u.uso) + ' en el Catastro</small>' : '')],
-      ['Año de construcción', esc(u.ant) || '—'],
-      ['Cuota de participación', u.cpt ? String(u.cpt).replace('.', ',') + ' %' : '—'],
-      ['Parcela', (u.parcela ? fm(u.parcela) + ' m²' : '—') + (u.ltp ? '<small>' + esc(u.ltp.replace(/\(division horizontal\)/i, '(división horizontal)')) + '</small>' : '')]
+    var bldg = fm(u.sfc) + ' m² · ' + own.length + ' elementos' + (wholeDesc(parts) ? ' (' + wholeDesc(parts) + ')' : '');
+    var m2 = part ? part.m : u.sfc;
+    var m2note = part ? 'Según el Catastro, sin zonas comunes' : u.multi ? 'Edificio completo' : cons;
+    var ltp = u.ltp ? u.ltp.replace(/\(division horizontal\)/i, '(división horizontal)').replace(/^Parcela /i, '') : '';
+    var cards = [
+      ['Uso', part ? consName(part.n) : u.multi ? 'Edificio' : cUso(u.uso), !part && !u.multi && cUso(u.uso) !== u.uso && u.uso ? u.uso + ' en el Catastro' : ''],
+      ['Planta y puerta', part ? esc(partWhere(part)) : u.multi ? 'Todo el edificio' : esc(cWhere(u.pt, u.pu) || '—'), ''],
+      ['Año de construcción', esc(u.ant) || '—', ''],
+      ['Parcela', u.parcela ? fm(u.parcela) + ' m²' : '—', ltp ? ltp.charAt(0).toUpperCase() + ltp.slice(1) : ''],
+      ['Referencia catastral', '<span class="fx-ref">' + u.ref + '</span> <button type="button" class="fx-copy" data-copy="' + u.ref + '">Copiar</button>', u.multi ? 'Común a todo el edificio' : '', 'fx-rc']
     ];
-    box.innerHTML = '<header class="fx-h"><span class="eyebrow">Ficha del inmueble · datos del Catastro</span>'
-      + '<h2>' + esc(addr || 'Inmueble') + '</h2><p>' + esc([where, [u.cp, muni].filter(Boolean).join(' ')].filter(Boolean).join(' · ')) + '</p>'
-      + '<img class="fx-logo" src="img/logo_header.png" alt="" width="440" height="322"></header>'
-      + (u.multi ? '<p class="fx-multi"><b>En el Catastro este edificio es un único inmueble, sin pisos separados:</b> todos comparten esta referencia. Estos son sus pisos y locales:</p>'
-        + '<ul class="fx-parts">' + parts.map(function (c) { return '<li><span>' + esc(cWhere(c.pt, c.pu) || consName(c.n)) + '</span><span>' + esc(/comunes/i.test(c.n) ? '' : consName(c.n)) + '</span><b>' + fm(c.m) + ' m²</b></li>'; }).join('') + '</ul>'
-        + '<div class="fx-whole"><p><b>¿Es tuyo el edificio completo?</b> Te preparamos un presupuesto a medida: fotos de cada vivienda, fachada con dron, tour y certificados.</p><a class="btn gold" target="_blank" rel="noopener" href="' + waLink('Hola, quiero un presupuesto para el edificio completo:\n· ' + addr + ' · ' + [u.cp, muni].filter(Boolean).join(' ') + '\n· Ref. catastral: ' + u.ref + '\n· ' + fm(u.sfc) + ' m² según el Catastro (' + wholeDesc(parts) + ')\n· Me interesa: ') + '">Pedir presupuesto del edificio</a></div>' : '')
-      + '<dl class="fx-grid">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl>'
+    var more = u.multi ? (part ? 'Edificio completo: ' + bldg : own.length + ' elementos: ' + (wholeDesc(parts) || 'varios')) : 'Cuota de participación: ' + (u.cpt ? String(u.cpt).replace('.', ',') + ' %' : '—');
+    var opts = '';
+    if (u.multi) {
+      var groups = [], last = null;
+      own.forEach(function (c) { var k = (c.es ? 'Esc. ' + c.es + ' · ' : '') + (cPlanta(c.pt) ? 'Planta ' + cPlanta(c.pt) : 'Otros'); if (k !== last) { groups.push({ l: k, o: [] }); last = k; } groups[groups.length - 1].o.push(c); });
+      opts = '<option value="">Todo el edificio</option>' + groups.map(function (g) {
+        return '<optgroup label="' + esc(g.l) + '">' + g.o.map(function (c) { var k = pKey(c); return '<option value="' + esc(k) + '"' + (part && pKey(part) === k ? ' selected' : '') + '>' + esc((c.pu ? cPuerta(c.pu) : cPlanta(c.pt) || 'Inmueble') + ' · ' + consName(c.n) + ' · ' + fm(c.m) + ' m²') + '</option>'; }).join('') + '</optgroup>';
+      }).join('');
+    }
+    box.innerHTML = '<header class="fx-top">'
+      + '<div class="fx-h"><span class="eyebrow">Ficha del inmueble · datos del Catastro</span>'
+      + '<h2>' + esc(addr || 'Inmueble') + '</h2><p>' + esc([where, cpm].filter(Boolean).join(' · ')) + '</p>'
+      + '<img class="fx-logo" src="img/logo_header.png" alt="" width="440" height="322"></div>'
+      + '<figure class="fx-map" hidden><div class="fx-map-i"></div><figcaption>Parcela marcada en azul · Ortofoto PNOA © IGN · Cartografía © Catastro</figcaption></figure>'
+      + '</header>'
+      + (u.multi ? '<div class="fx-multi"><p><b>En el Catastro este edificio es un único inmueble</b>: sus ' + own.length + ' elementos comparten la misma referencia. ¿Cuál es el tuyo?</p>'
+        + '<label class="loc-k" for="fx-part">Planta y puerta</label><select id="fx-part">' + opts + '</select></div>' : '')
+      + '<div class="fx-key"><div class="fx-m2"><span>Superficie construida</span><b>' + fm(m2) + ' m²</b>' + (m2note ? '<small>' + esc(m2note) + '</small>' : '') + '</div>'
+      + '<dl class="fx-grid">' + cards.map(function (r) { return '<div' + (r[3] ? ' class="' + r[3] + '"' : '') + '><dt>' + r[0] + '</dt><dd>' + r[1] + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</dd></div>'; }).join('') + '</dl></div>'
+      + '<p class="fx-more">' + esc(more) + '</p>'
+      + '<div class="fx-act"><button type="button" class="btn" data-fx="pdf">Descargar ficha (PDF)</button><button type="button" class="btn line" data-fx="share">Compartir</button></div>'
+      + '<p class="fx-sep">O por separado: <button type="button" class="fx-lk" data-fx="pdf1">solo la ficha</button> · <a href="' + pdfOff + '&dl=1">solo el PDF oficial del Catastro</a></p>'
       + '<p class="fx-no">¿No es tu inmueble o los datos no cuadran? <a target="_blank" rel="noopener" href="' + waLink('Hola, la ficha del Catastro no me cuadra.\n· Ref. catastral: ' + u.ref + '\n· Dirección: ' + [addr, where].filter(Boolean).join(', ') + '\n· Lo que no cuadra: ') + '">Escríbenos</a></p>'
-      + '<div class="fx-act">'
-      + '<button type="button" class="btn" data-fx="copy">Copiar ficha</button>'
-      + '<button type="button" class="btn line" data-fx="share">Compartir ficha</button>'
-      + '<button type="button" class="btn line" data-fx="print">Guardar en PDF</button>'
-      + '</div>'
-      + '<div class="fx-docs"><h3>Documentos oficiales del Catastro</h3><ul>'
-      + '<li><a href="' + map + '" target="_blank" rel="noopener">Ver la parcela en el mapa</a><small>Desde ahí también se descargan el croquis por plantas y la foto de fachada, si existen.</small></li>'
-      + '<li><a href="' + sede + '" target="_blank" rel="noopener">Ver la ficha oficial en la Sede del Catastro</a></li>'
-      + '<li><a href="' + pdfView + '" target="_blank" rel="noopener">Ver el PDF del Catastro</a><small>Datos y plano de la parcela. Se abre para verlo y, si quieres, lo descargas desde ahí. Documento del Catastro, sin validez legal.</small></li>'
-      + '<li><a href="' + SEDE + 'Accesos/SECAccvr.aspx" target="_blank" rel="noopener">Consultar el valor de referencia</a><small>El comprador paga el impuesto de la compra (ITP) sobre este valor si es mayor que el precio. Se consulta en la Sede del Catastro con Cl@ve, DNI electrónico o certificado.</small></li>'
+      + (u.multi ? '<details class="fx-all"><summary>Ver los ' + own.length + ' elementos del edificio</summary>'
+        + '<ul class="fx-parts">' + parts.map(function (c) { return '<li><span>' + esc(partWhere(c) || consName(c.n)) + '</span><span>' + esc(isCommon(c) ? 'Zonas comunes' : consName(c.n)) + '</span><b>' + fm(c.m) + ' m²</b></li>'; }).join('') + '</ul></details>'
+        + '<div class="fx-whole"><p><b>¿Es tuyo el edificio completo?</b> Te preparamos un presupuesto a medida: fotos de cada vivienda, fachada con dron, tour y certificados.</p><a class="btn gold" target="_blank" rel="noopener" href="' + waLink('Hola, quiero un presupuesto para el edificio completo:\n· ' + addr + ' · ' + cpm + '\n· Ref. catastral: ' + u.ref + '\n· ' + fm(u.sfc) + ' m² según el Catastro (' + wholeDesc(parts) + ')\n· Me interesa: ') + '">Pedir presupuesto del edificio</a></div>' : '')
+      + '<div class="fx-docs"><h3>En la Sede del Catastro</h3><ul>'
+      + '<li><a href="' + map + '" target="_blank" rel="noopener">Ver la parcela en el mapa del Catastro</a><small>Desde ahí se descargan el croquis por plantas y la foto de fachada, si existen.</small></li>'
+      + '<li><a href="' + SEDE + 'Accesos/SECAccvr.aspx" target="_blank" rel="noopener">Consultar el valor de referencia</a><small>El comprador paga el impuesto de la compra (ITP) sobre este valor si es mayor que el precio. Se consulta con Cl@ve, DNI electrónico o certificado.</small></li>'
       + '</ul></div>'
       + '<section class="fx-plano"><h3>El plano del Catastro no vende</h3>'
       + '<div class="fx-plans"><figure><div class="plan-panel fx-cat-plan">' + PLAN_CAT + '</div><figcaption>Lo que da el Catastro</figcaption></figure>'
@@ -202,31 +223,162 @@
       + '<section class="fx-cee"><h3>Certificado energético: obligatorio para anunciar</h3>'
       + '<p>Sin él no se puede publicar la letra ni firmar ante notario. Vale 10 años (5 si la letra es G). <b>¿No lo tienes, no lo encuentras o está caducado?</b> Lo hacemos: técnico colegiado, visita y registro en la Comunidad de Madrid.</p>'
       + '<div class="fx-row"><span class="fx-price">' + (u.multi ? 'Para un piso de este edificio o el edificio completo: <b>consúltanos</b>' : 'Para este inmueble, desde <b>' + certFrom(u) + ' €</b> + IVA') + '</span>'
-      + '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/34634323162?text=' + encodeURIComponent(certText(u)) + '">Pedirlo por WhatsApp</a></div>'
+      + '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/34634323162?text=' + encodeURIComponent(certText(u, part)) + '">Pedirlo por WhatsApp</a></div>'
       + '<small class="fx-note">' + (u.multi ? '' : '«Desde» porque fuera de la M-40 se suma el desplazamiento del técnico. ') + 'También va incluido en los packs Integral y Élite.</small></section>'
-      + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Ficha generada en iberseeker.com/ficha?ref=' + u.ref + '</p>'
+      + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Ficha generada en iberseeker.com' + refUrl(u, part) + '</p>'
       + '<div class="fx-cta"><p><b>¿Lo vas a anunciar?</b> ' + (u.multi ? 'Elige los metros de tu piso o del edificio y te enseñamos el precio cerrado de fotos, vídeo, tour, plano y certificado.' : 'Ya tenemos sus metros del Catastro: te enseñamos el precio cerrado de fotos, vídeo, tour, plano y certificado para este inmueble.') + '</p><a class="btn gold" href="/packs?ref=' + u.ref + '">Ver packs y precios</a></div>';
     box.hidden = false;
-    try { history.replaceState(null, '', location.pathname + '?ref=' + u.ref); } catch (e) {}
+    loadMap(u);
+    try { history.replaceState(null, '', location.pathname + '?ref=' + u.ref + (part ? '&p=' + encodeURIComponent(pKey(part)) : '')); } catch (e) {}
     if (box.getBoundingClientRect().top > innerHeight * 0.6) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  /* Mapa: ortofoto del IGN con la parcela resaltada por el Catastro (WMS libres; se usan también para el PDF) */
+  function mapUrls(c, u, w, h) {
+    w = w || 960; h = h || 600;
+    var r = Math.max(40, Math.min(350, Math.sqrt(u.parcela || 900) * 1.4)) * (h / w < .55 ? .85 : 1);
+    var dy = r / 111320, dx = r * (w / h) / (111320 * Math.cos(c.y * Math.PI / 180));
+    var bb = (c.x - dx) + ',' + (c.y - dy) + ',' + (c.x + dx) + ',' + (c.y + dy), sz = '&SRS=EPSG:4326&BBOX=' + bb + '&WIDTH=' + w + '&HEIGHT=' + h;
+    return { orto: 'https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=OI.OrthoimageCoverage&STYLES=&FORMAT=image/jpeg' + sz,
+      cat: 'https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=PARCELA&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&REFCAT=' + u.ref.slice(0, 14) + sz };
+  }
+  function loadMap(u) {
+    var my = ++mapSeq, pc = u.ref.slice(0, 14); curMap = null;
+    var show = function (c) {
+      if (my !== mapSeq || !c) return;
+      var m = mapUrls(c, u); m.c = c; var fig = $('.fx-map', box); if (!fig) return;
+      var a = new Image(), b = new Image(), n = 0, ok = function () { if (++n === 2 && my === mapSeq) { curMap = m; fig.hidden = false; } };
+      a.alt = 'Vista aérea de la parcela'; b.alt = ''; a.onload = b.onload = ok; a.onerror = function () { if (my === mapSeq) fig.hidden = true; };
+      a.src = m.orto; b.src = m.cat; var i = $('.fx-map-i', fig); i.innerHTML = ''; i.appendChild(a); i.appendChild(b);
+    };
+    if (coordCache[pc]) return show(coordCache[pc]);
+    cget('COVCCoordenadas.svc/json/Consulta_CPMRC?SRS=EPSG:4326&RefCat=' + pc, function (d) {
+      var g = d && d.Consulta_CPMRCResult && d.Consulta_CPMRCResult.coordenadas; g = g && g.coord && [].concat(g.coord)[0]; g = g && g.geo;
+      var c = g && +g.xcen && +g.ycen ? { x: +g.xcen, y: +g.ycen } : null; if (c) coordCache[pc] = c; show(c);
+    });
   }
   /* Certificado: misma tabla que el extra de Packs (site.js): 99 / 119 / 139 / 159 / 179 € por tramo; casas y chalés +50 €. «Desde»: sin el desplazamiento del técnico. */
   var CERT = [99, 119, 139, 159, 179], tierOf = function (m) { return m <= 90 ? 0 : m <= 150 ? 1 : m <= 300 ? 2 : m <= 500 ? 3 : 4; };
   function certFrom(u) { var casa = /residen/i.test(u.uso) && !u.dh && !u.multi; var v = CERT[tierOf(u.sfc)] + (casa ? 50 : 0); return Math.ceil((v + 1) / 10) * 10 - 1; }
-  function certText(u) { return 'Hola, quiero el certificado energético para:\n· ' + [cAddr(u), cLabel(u)].filter(Boolean).join(', ') + ' · ' + [u.cp, tc(u.muni || '')].filter(Boolean).join(' ') + '\n· Ref. catastral: ' + u.ref + '\n· ' + fm(u.sfc) + ' m² construidos según el Catastro (' + cUso(u.uso).toLowerCase() + ')'; }
+  function certText(u, p) { return 'Hola, quiero el certificado energético para:\n· ' + [cAddr(u), p ? partWhere(p) : cLabel(u)].filter(Boolean).join(', ') + ' · ' + [u.cp, tc(u.muni || '')].filter(Boolean).join(' ') + '\n· Ref. catastral: ' + u.ref + '\n· ' + (p ? fm(p.m) + ' m² según el Catastro (' + consName(p.n).toLowerCase() + ', edificio sin división horizontal)' : fm(u.sfc) + ' m² construidos según el Catastro (' + cUso(u.uso).toLowerCase() + ')'); }
   var PLAN_REAL = '<svg viewBox="0 0 400 250" role="img" aria-label="Plano real con habitaciones y medidas"><g fill="none" stroke="currentColor" stroke-linecap="square"><path stroke-width="6" d="M20 20 H380 V230 H20 Z"/><path stroke-width="3.5" d="M200 20 V96 M200 130 V230 M20 130 H110 M146 130 H200 M200 150 H262 M298 150 H380 M290 20 V76 M290 108 V150"/><path stroke-width="1.2" d="M110 130 A36 36 0 0 1 146 166 M262 150 A36 36 0 0 0 298 186 M200 96 A34 34 0 0 1 234 130 M290 76 A32 32 0 0 0 322 108"/><path stroke-width="1" stroke-dasharray="3 4" d="M20 242 H380 M392 20 V230"/></g><g class="lbl"><text x="110" y="78">Salón</text><text x="245" y="66">Cocina</text><text x="336" y="90">Baño</text><text x="110" y="186">Dormitorio</text><text x="290" y="196">Dormitorio</text></g><g class="dim"><text x="200" y="248">12,40 m</text><text x="397" y="128" transform="rotate(90 397 128)">7,10 m</text></g></svg>';
   var PLAN_CAT = '<svg viewBox="0 0 400 250" role="img" aria-label="Plano del Catastro: solo el contorno"><path fill="none" stroke="currentColor" stroke-width="4" d="M20 20 H380 V230 H20 Z"/><g class="lbl"><text x="200" y="120">Sin habitaciones</text><text x="200" y="150">ni medidas</text></g></svg>';
-  function fichaText() {
-    var u = cur; if (!u) return '';
-    var cons = (u.cons || []).map(function (c) { return consName(c.n).toLowerCase() + ' ' + fm(c.m) + ' m²'; }).join(' + ');
-    return ['Ficha del inmueble (datos del Catastro)',
-      'Dirección: ' + [cAddr(u), cLabel(u)].filter(Boolean).join(', ') + ' · ' + [u.cp, tc(u.muni || '')].filter(Boolean).join(' '),
-      'Referencia catastral: ' + u.ref,
-      'Superficie construida: ' + fm(u.sfc) + ' m²' + (cons ? ' (' + cons + ')' : ''),
-      'Uso: ' + cUso(u.uso),
-      'Año de construcción: ' + (u.ant || '—'),
-      'Cuota de participación: ' + (u.cpt ? String(u.cpt).replace('.', ',') + ' %' : '—'),
-      'Ficha: ' + location.origin + '/ficha?ref=' + u.ref].join('\n');
+  /* PDF descargable: una página IberSeeker (datos + mapa) y, detrás, el PDF oficial del Catastro (vía /api/catastro-pdf).
+     Se genera en el navegador con pdf-lib (js/vendor, MIT), que solo se carga al pulsar el botón. */
+  var libP = null;
+  function loadLib() {
+    if (window.PDFLib) return Promise.resolve(window.PDFLib);
+    if (!libP) libP = new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = '/js/vendor/pdf-lib.min.js'; s.onload = function () { ok(window.PDFLib); }; s.onerror = function () { libP = null; ko(new Error('lib')); }; document.head.appendChild(s); });
+    return libP;
+  }
+  var getBytes = function (url, ms) {
+    var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, ms || 15000);
+    return fetch(url, ctl ? { signal: ctl.signal } : undefined).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }, function (e) { clearTimeout(t); throw e; });
+  };
+  /* Solo caracteres que admiten las fuentes estándar del PDF (WinAnsi) */
+  var san = function (t) { return String(t == null ? '' : t).normalize('NFC').replace(/[  ]/g, ' ').replace(/[^\x20-\x7E -ÿ€–—‘’“”•…]/g, ''); };
+  var slug = function (t) { return norm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60); };
+  function fileName(u, p, only) {
+    var a = [slug(cAddr(u) || 'inmueble')]; if (p) a.push(slug(partWhere(p))); else if (!u.multi && cWhere(u.pt, u.pu)) a.push(slug(cWhere(u.pt, u.pu)));
+    return 'Ficha_' + a.filter(Boolean).join('_') + (only ? '' : '_con_Catastro') + '_IberSeeker.pdf';
+  }
+  function saveBlob(bytes, name) {
+    var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  async function buildPdf(u, p, withOfficial) {
+    var L = await loadLib(), soft = function (pr) { return pr.catch(function () { return null; }); };
+    var offP = withOfficial ? soft(getBytes('/api/catastro-pdf?ref=' + u.ref + '&del=' + u.del + '&mun=' + u.mun, 20000)) : Promise.resolve(null);
+    var logoP = soft(getBytes('/img/logo_header.png', 8000));
+    var addr = cAddr(u) || 'Inmueble', muni = tc(u.muni || ''), cpm = [u.cp, muni].filter(Boolean).join(' ');
+    var parts = u.multi ? u.cons : [], own = parts.filter(function (c) { return !isCommon(c); });
+    var link = location.origin + refUrl(u, p), packs = location.origin + '/packs?ref=' + u.ref;
+    var doc = await L.PDFDocument.create();
+    doc.setTitle(san('Ficha del inmueble · ' + addr + (p ? ', ' + partWhere(p) : ''))); doc.setAuthor('IberSeeker Visual'); doc.setCreator('iberseeker.com/ficha'); doc.setProducer('IberSeeker Visual'); doc.setLanguage('es-ES');
+    var H = await doc.embedFont(L.StandardFonts.Helvetica), HB = await doc.embedFont(L.StandardFonts.HelveticaBold), TR = await doc.embedFont(L.StandardFonts.TimesRoman);
+    var C = { green: L.rgb(18 / 255, 63 / 255, 53 / 255), gold: L.rgb(168 / 255, 137 / 255, 95 / 255), ink: L.rgb(19 / 255, 36 / 255, 30 / 255), muted: L.rgb(.42, .42, .40), line: L.rgb(.87, .85, .81), ivory: L.rgb(250 / 255, 248 / 255, 243 / 255), white: L.rgb(1, 1, 1) };
+    var W = 595.28, Hh = 841.89, M = 44, CW = W - 2 * M, pg = doc.addPage([W, Hh]), y = Hh - M;
+    var txt = function (t, x, yy, font, size, color, maxW) { t = san(t); if (maxW) while (t.length > 3 && font.widthOfTextAtSize(t, size) > maxW) t = t.slice(0, -2).trim() + '…'; pg.drawText(t, { x: x, y: yy, size: size, font: font, color: color || C.ink }); return font.widthOfTextAtSize(t, size); };
+    var wrap = function (t, font, size, maxW) { var out = [], line = ''; san(t).split(/\s+/).forEach(function (w) { var tr = line ? line + ' ' + w : w; if (font.widthOfTextAtSize(tr, size) > maxW && line) { out.push(line); line = w; } else line = tr; }); if (line) out.push(line); return out; };
+    var spaced = function (t) { return san(t).toUpperCase().split('').join(' ').replace(/   /g, '  '); };
+    var linkAt = function (x, yy, w, h, url) {
+      var ctx = doc.context, an = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [x, yy, x + w, yy + h], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: L.PDFString.of(url) } }));
+      var arr = pg.node.lookup(L.PDFName.of('Annots')); if (arr) arr.push(an); else pg.node.set(L.PDFName.of('Annots'), ctx.obj([an]));
+    };
+    var hr = function (yy, t) { pg.drawLine({ start: { x: M, y: yy }, end: { x: W - M, y: yy }, thickness: t || .7, color: C.line }); };
+    /* Reparto vertical: lo de abajo tiene alto fijo; el mapa ocupa lo que quede (máx. proporción 16:10) */
+    var titleL = wrap(addr, TR, 26, CW).slice(0, 2), sub = [p ? partWhere(p) : cLabel(u), cpm].filter(Boolean).join(' · ');
+    var below = 20 + 60 + 3 * 34 + 24 + 64 + 40;            /* pie de mapa, superficie, 3 filas de datos, hueco, recuadro, pie de página */
+    var top = y - 64 - 34 - titleL.length * 29 - (sub ? 16 : 0) - 14;
+    var mh = Math.max(150, Math.min(CW * 0.625, top - M - below)), mw = CW;
+    var mapP = Promise.resolve([null, null]);
+    if (curMap && curMap.c) { var pw = 1100, ph = Math.round(pw * mh / mw), mu = mapUrls(curMap.c, u, pw, ph); mapP = Promise.all([soft(getBytes(mu.orto, 12000)), soft(getBytes(mu.cat, 12000))]); }
+    var got = await Promise.all([logoP, mapP, offP]), lb = got[0], mb = got[1], off = got[2];
+    var logo = lb ? await doc.embedPng(lb).catch(function () { return null; }) : null;
+    var orto = mb[0] && mb[1] ? await doc.embedJpg(mb[0]).catch(function () { return null; }) : null, over = orto ? await doc.embedPng(mb[1]).catch(function () { return null; }) : null;
+    /* Cabecera */
+    if (logo) { var lh = 44; pg.drawImage(logo, { x: M, y: y - lh, width: lh * logo.width / logo.height, height: lh }); }
+    var e1 = spaced('Ficha del inmueble'), d = new Date(), fecha = ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+    txt(e1, W - M - HB.widthOfTextAtSize(e1, 7.5), y - 14, HB, 7.5, C.gold);
+    var e2 = san('Datos del Catastro · ' + fecha); txt(e2, W - M - H.widthOfTextAtSize(e2, 8.5), y - 28, H, 8.5, C.muted);
+    y -= 64; hr(y, .8); y -= 34;
+    /* Dirección */
+    titleL.forEach(function (l) { txt(l, M, y, TR, 26, C.green); y -= 29; });
+    if (sub) { txt(sub, M, y + 6, H, 11, C.muted, CW); y -= 16; }
+    y -= 14;
+    /* Mapa */
+    if (orto && over) {
+      y -= mh; pg.drawImage(orto, { x: M, y: y, width: mw, height: mh }); pg.drawImage(over, { x: M, y: y, width: mw, height: mh });
+      pg.drawRectangle({ x: M, y: y, width: mw, height: mh, borderColor: C.line, borderWidth: .8 });
+      txt('Parcela marcada en azul · Ortofoto PNOA © Instituto Geográfico Nacional · Cartografía © Dirección General del Catastro', M, y - 11, H, 7, C.muted, CW); y -= 20;
+    }
+    /* Superficie */
+    y -= 16; txt(spaced('Superficie construida'), M, y, HB, 7.5, C.muted); y -= 34;
+    var bw = txt(fm(p ? p.m : u.sfc) + ' m²', M, y, TR, 36, C.green);
+    var note = p ? 'según el Catastro, sin zonas comunes' : u.multi ? 'edificio completo' : (u.cons || []).map(function (c) { return consName(c.n).toLowerCase() + ' ' + fm(c.m) + ' m²'; }).join(' + ');
+    if (note) txt(note, M + bw + 12, y + 4, H, 10, C.muted, CW - bw - 12);
+    y -= 22;
+    /* Datos (2 columnas) */
+    var rows = [
+      ['Uso', p ? consName(p.n) : u.multi ? 'Edificio (' + (wholeDesc(parts) || own.length + ' elementos') + ')' : cUso(u.uso)],
+      ['Año de construcción', u.ant || '—'],
+      ['Planta y puerta', p ? partWhere(p) : u.multi ? 'Todo el edificio' : cWhere(u.pt, u.pu) || '—'],
+      ['Referencia catastral', u.ref + (u.multi ? '  (común a todo el edificio)' : '')],
+      u.multi ? ['Edificio completo', fm(u.sfc) + ' m² · ' + own.length + ' elementos'] : ['Cuota de participación', u.cpt ? String(u.cpt).replace('.', ',') + ' %' : '—'],
+      ['Parcela', (u.parcela ? fm(u.parcela) + ' m²' : '—') + (u.ltp ? ' · ' + u.ltp.replace(/\(division horizontal\)/i, '(división horizontal)').replace(/^Parcela /, '') : '')]
+    ];
+    var colW = (CW - 24) / 2; hr(y);
+    for (var i = 0; i < rows.length; i += 2) {
+      [rows[i], rows[i + 1]].forEach(function (r, k) { if (!r) return; var x = M + k * (colW + 24); txt(spaced(r[0]), x, y - 12, HB, 6.5, C.muted); txt(r[1], x, y - 26, H, 10.5, C.ink, colW); });
+      y -= 34; hr(y, .5);
+    }
+    /* Recuadro: ¿Lo vas a anunciar? */
+    var bh = 64, by = Math.min(y - 24, M + 40 + 60) - bh; if (by < M + 34) by = M + 34;
+    pg.drawRectangle({ x: M, y: by, width: CW, height: bh, color: C.green });
+    var cta = san('Ver packs y precios'), cw = HB.widthOfTextAtSize(cta, 10), bx = W - M - cw - 46;
+    txt('¿Lo vas a anunciar?', M + 18, by + bh - 25, TR, 16, C.white);
+    wrap('Fotos, vídeo, tour 3D, plano y certificado energético, con precio cerrado para este inmueble.', H, 9, bx - M - 36).slice(0, 2).forEach(function (l, k) { txt(l, M + 18, by + bh - 42 - k * 11, H, 9, C.ivory); });
+    pg.drawRectangle({ x: bx, y: by + 19, width: cw + 28, height: 26, color: C.gold });
+    txt(cta, bx + 14, by + 28, HB, 10, C.white); linkAt(M, by, CW, bh, packs);
+    /* Pie */
+    var f1 = san('Ficha online: ' + link.replace(/^https?:\/\//, '')); txt(f1, M, M + 14, H, 8, C.green, CW); linkAt(M, M + 11, Math.min(CW, H.widthOfTextAtSize(f1, 8)), 11, link);
+    txt('Datos públicos de la Dirección General del Catastro (no protegidos), sin validez legal · IberSeeker Visual · Fotografía, vídeo y dron inmobiliario en Madrid', M, M, H, 6.5, C.muted, CW);
+    /* Detrás, el PDF oficial del Catastro */
+    var official = false;
+    if (off && off.byteLength > 1000 && String.fromCharCode.apply(null, new Uint8Array(off.slice(0, 5))) === '%PDF-') {
+      try { var o = await L.PDFDocument.load(off, { ignoreEncryption: true }); (await doc.copyPages(o, o.getPageIndices())).forEach(function (x) { doc.addPage(x); }); official = true; } catch (e) {}
+    }
+    return { bytes: await doc.save(), official: official };
+  }
+  function doPdf(btn, withOfficial) {
+    var u = cur, p = curPart; if (!u || btn.disabled) return;
+    var o = btn.textContent; btn.disabled = true; btn.textContent = 'Preparando el PDF…';
+    buildPdf(u, p, withOfficial).then(function (r) {
+      saveBlob(r.bytes, fileName(u, p, !r.official));
+      btn.textContent = 'PDF descargado';
+      if (withOfficial && !r.official) say('El Catastro no ha respondido y el PDF lleva solo nuestra ficha. El oficial lo puedes descargar aparte con «solo el PDF oficial del Catastro».', 'esc');
+    }, function () { btn.textContent = 'No se pudo generar'; })
+      .then(function () { setTimeout(function () { btn.disabled = false; btn.textContent = o; }, 2200); });
   }
   function copy(t, btn) {
     var done = function () { var o = btn.textContent; btn.textContent = 'Copiado'; setTimeout(function () { btn.textContent = o; }, 1600); };
@@ -236,19 +388,26 @@
   box.addEventListener('click', function (e) {
     var b = e.target.closest('[data-fx],[data-copy]'); if (!b) return;
     if (b.dataset.copy) return copy(b.dataset.copy, b);
-    if (b.dataset.fx === 'copy') copy(fichaText(), b);
+    if (b.dataset.fx === 'pdf') doPdf(b, true);
+    else if (b.dataset.fx === 'pdf1') doPdf(b, false);
     else if (b.dataset.fx === 'share') {
       /* Móvil: menú de compartir del teléfono; ordenador: copia el enlace */
-      var url = location.origin + '/ficha?ref=' + cur.ref, title = 'Ficha del inmueble: ' + ([cAddr(cur), cLabel(cur)].filter(Boolean).join(', '));
+      var url = location.origin + refUrl(cur, curPart), title = 'Ficha del inmueble: ' + ([cAddr(cur), curPart ? partWhere(curPart) : cLabel(cur)].filter(Boolean).join(', '));
       if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: title, text: title, url: url }).catch(function () {});
       else { var o = b.textContent; var ok = function () { b.textContent = 'Enlace copiado'; setTimeout(function () { b.textContent = o; }, 1800); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { window.prompt('Copia el enlace:', url); }); else window.prompt('Copia el enlace:', url); }
     }
-    else if (b.dataset.fx === 'print') window.print();
+  });
+  /* Edificio sin división horizontal: elegir el piso */
+  box.addEventListener('change', function (e) {
+    if (e.target.id !== 'fx-part' || !cur) return;
+    var k = e.target.value, p = k ? (cur.cons || []).filter(function (c) { return pKey(c) === k; })[0] : null;
+    var y0 = scrollY; render(cur, p || null); scrollTo(0, y0); var s = $('#fx-part'); if (s) s.focus({ preventScroll: true });
   });
 
   /* Enlace compartido: /ficha?ref=… */
   var pre = (location.search.match(/[?&]ref=([0-9A-Za-z]{14}(?:[0-9A-Za-z]{6})?)\b/) || [])[1];
+  preP = (location.search.match(/[?&]p=([^&#]*)/) || [])[1] || ''; try { preP = decodeURIComponent(preP); } catch (e) { preP = ''; }
   if (pre) { $('#fx-ref').value = pre.toUpperCase(); $('#fx-ref-f').dispatchEvent(new Event('submit', { cancelable: true })); }
   /* Desde la franja de Inicio: /ficha?q=… (referencia → ficha directa; dirección → sugerencias para elegir el portal) */
   var qq = (location.search.match(/[?&]q=([^&#]*)/) || [])[1];
