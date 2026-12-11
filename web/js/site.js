@@ -401,7 +401,9 @@
         var bi = r.bico.bi, dh = /con varios inmuebles|division horizontal\)/i.test((r.bico.finca && r.bico.finca.ltp) || '') && !/sin divisi/i.test((r.bico.finca && r.bico.finca.ltp) || '');
         /* Edificio sin división horizontal: un solo inmueble con varias plantas y puertas dentro (p. ej., edificio de un solo dueño) */
         var pp = {}, nV = 0, nL = 0, parts = []; [].concat(r.bico.lcons || []).forEach(function (c) { var li = c.dt && c.dt.lourb && c.dt.lourb.loint; if (li && !/comunes/i.test(c.lcd || '')) { pp[(li.pt || '') + '|' + (li.pu || '')] = 1; if (/vivienda/i.test(c.lcd || '')) nV++; else nL++; parts.push({ pt: li.pt || '', pu: li.pu || '', es: li.es || '', lcd: c.lcd || '', m: parseFloat(String((c.dfcons && c.dfcons.stl) || '0').replace(',', '.')) || 0 }); } });
-        var desc = [nV ? nV + (nV === 1 ? ' vivienda' : ' viviendas') : '', nL ? nL + (nL === 1 ? ' local' : ' locales') : ''].filter(Boolean).join(' y ');
+        var kk = { v: 0, l: 0, g: 0, t: 0, o: 0 }; parts.forEach(function (c) { var n = c.lcd; if (/vivienda/i.test(n)) kk.v++; else if (/comercio|oficina|local/i.test(n)) kk.l++; else if (/aparcamiento|garaje|estacion/i.test(n)) kk.g++; else if (/almacen|trastero/i.test(n)) kk.t++; else kk.o++; });
+        var da = [[kk.v, 'vivienda', 'viviendas'], [kk.l, 'local', 'locales'], [kk.g, 'garaje', 'garajes'], [kk.t, 'trastero', 'trasteros'], [kk.o, 'otro', 'otros']].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + (x[0] === 1 ? x[1] : x[2]); });
+        var desc = da.length > 1 ? da.slice(0, -1).join(', ') + ' y ' + da[da.length - 1] : da.join('');
         return { u: [cUnit(bi.idbi.rc, bi.dt, bi.debi)], dh: dh, multi: !dh && Object.keys(pp).length > 1, desc: desc, parts: parts };
       }
       var l = r.lrcdnp && r.lrcdnp.rcdnp; if (!l) return null;
@@ -495,7 +497,7 @@
             var wd = catWholeData;
             if (!wd.parts.length) { catEscape('Este edificio es un único inmueble en el Catastro.', wd.ref); catWholeData = wd; return; }
             st.cat = null; st.whole = null; exits(false);
-            var pu = wd.parts.map(function (c) { return { ref: wd.ref, bq: '', es: c.es, pt: c.pt, pu: c.pu, uso: /vivienda/i.test(c.lcd) ? 'Residencial' : /oficin/i.test(c.lcd) ? 'Oficinas' : 'Comercial', lcd: c.lcd, sfc: c.m, dir: wd.dir, muni: wd.muni, part: true }; });
+            var pu = wd.parts.map(function (c) { return { ref: wd.ref, bq: '', es: c.es, pt: c.pt, pu: c.pu, uso: /vivienda/i.test(c.lcd) ? 'Residencial' : /oficin/i.test(c.lcd) ? 'Oficinas' : /aparcamiento|almacen|garaje|trastero|estacion/i.test(c.lcd) ? 'Almacen-Estacionamiento' : /comercio|local/i.test(c.lcd) ? 'Comercial' : c.lcd, lcd: c.lcd, sfc: c.m, dir: wd.dir, muni: wd.muni, part: true }; });
             pu.sort(function (a, b) { return cmp(a.es, b.es) || cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); });
             catUnits = pu; catUnits.casaLike = false; fillSel(pu, ' en este edificio'); catBox.hidden = false;
             catMsg('Elige tu planta y puerta en la lista. Como el edificio es un único inmueble en el Catastro, los metros de cada piso no incluyen zonas comunes.<button type="button" class="cat-opt cat-back" data-w="todo">No, es el edificio completo</button>', 'esc');

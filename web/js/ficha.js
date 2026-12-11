@@ -25,8 +25,15 @@
   var cPuerta = function (pu) { return SIDE[pu] ? SIDE[pu].charAt(0).toUpperCase() + SIDE[pu].slice(1) : 'Puerta ' + pu; };
   var cWhere = function (pt, pu) { var pl = cPlanta(pt); return pl ? pl + (pu ? (SIDE[pu] ? ' ' + SIDE[pu] : ' · puerta ' + pu) : '') : (pu ? cPuerta(pu) : ''); };
   function cLabel(u) { if (u.multi) return 'Edificio completo, sin división horizontal'; var a = []; if (u.bq) a.push('Bloque ' + u.bq); if (u.es) a.push('Esc. ' + u.es); var w = cWhere(u.pt, u.pu); if (w) a.push(w); return a.join(' · '); }
-  function wholeDesc(parts) { var v = 0, l = 0; parts.forEach(function (c) { if (/comunes/i.test(c.n)) return; if (/vivienda/i.test(c.n)) v++; else l++; }); return [v ? v + (v === 1 ? ' vivienda' : ' viviendas') : '', l ? l + (l === 1 ? ' local' : ' locales') : ''].filter(Boolean).join(' y '); }
-  var consName = function (n) { return /elementos comunes/i.test(n) ? 'Zonas comunes' : /comercio/i.test(n) ? 'Local' : n.charAt(0) + n.slice(1).toLowerCase(); };
+  /* Resumen de un edificio sin división horizontal: viviendas, locales, garajes, trasteros y otros */
+  function descCount(names) {
+    var k = { v: 0, l: 0, g: 0, t: 0, o: 0 };
+    names.forEach(function (n) { if (/comunes/i.test(n)) return; if (/vivienda/i.test(n)) k.v++; else if (/comercio|oficina|local/i.test(n)) k.l++; else if (/aparcamiento|garaje|estacion/i.test(n)) k.g++; else if (/almacen|trastero/i.test(n)) k.t++; else k.o++; });
+    var a = [[k.v, 'vivienda', 'viviendas'], [k.l, 'local', 'locales'], [k.g, 'garaje', 'garajes'], [k.t, 'trastero', 'trasteros'], [k.o, 'otro', 'otros']].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + (x[0] === 1 ? x[1] : x[2]); });
+    return a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a.join('');
+  }
+  function wholeDesc(parts) { return descCount(parts.map(function (c) { return c.n; })); }
+  var consName = function (n) { return /elementos comunes/i.test(n) ? 'Zonas comunes' : /comercio/i.test(n) ? 'Local' : /aparcamiento/i.test(n) ? 'Garaje' : /almacen/i.test(n) ? 'Trastero o almacén' : n.charAt(0) + n.slice(1).toLowerCase(); };
   function cAddr(u) { var d = u.dir || {}, tv = TV[d.tv] || d.tv || ''; return tc((tv ? tv + ' ' : '') + (d.nv || '') + (d.pnp && +d.pnp ? ' ' + (+d.pnp) : '')).trim(); }
 
   function jsonpGet(url, cb) {
