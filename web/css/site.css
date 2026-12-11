@@ -764,6 +764,8 @@ main { padding-top: 0; }
 .fx-key .fx-grid .fx-rc dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .fx-key .fx-grid .fx-rc .fx-copy { display: inline-block; margin: 0; }
 .fx-key .fx-grid .fx-rc small { flex-basis: 100%; margin: 0; }
+@media (max-width: 360px) { .fx-key .fx-grid .fx-rc .fx-ref { font-size: 13.5px; letter-spacing: 0; } }
+.fx-key .fx-grid .fx-rc .fx-ref { min-width: 0; overflow-wrap: anywhere; }
 .fx-more { margin: -10px 0 0; font-size: 13.5px; color: var(--muted); }
 .fx-act .btn[data-fx="pdf"]::before { content: '↓'; margin-right: 8px; }
 .fx-act .btn:disabled { opacity: .7; cursor: progress; }
