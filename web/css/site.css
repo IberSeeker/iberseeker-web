@@ -801,6 +801,7 @@ main { padding-top: 0; }
 .fx-e-z dd { margin: 0; font-size: 16px; color: var(--ink); }
 .fx-e-z dd small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .fx-e-src { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+@media (max-width: 519px) { .fx-e-z, #fx-ent-b .fx-e-z { grid-template-columns: minmax(0, 1fr); } .fx-e-z > div { padding: 11px 14px; } }
 .fx-e-src a { color: inherit; }
 @media (max-width: 520px) { .fx-act .btn { flex: 1 1 100%; justify-content: center; } }
 .fx .btn { white-space: normal; text-align: center; }

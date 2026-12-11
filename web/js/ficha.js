@@ -213,13 +213,13 @@
       + '<div class="fx-key"><div class="fx-m2"><span>Superficie construida</span><b>' + fm(m2) + ' m²</b>' + (m2note ? '<small>' + esc(m2note) + '</small>' : '') + '</div>'
       + '<dl class="fx-grid">' + cards.map(function (r) { return '<div' + (r[3] ? ' class="' + r[3] + '"' : '') + '><dt>' + r[0] + '</dt><dd>' + r[1] + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</dd></div>'; }).join('') + '</dl></div>'
       + '<p class="fx-more">' + esc(more) + '</p>'
-      + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
       + '<div class="fx-act"><button type="button" class="btn" data-fx="pdf">Descargar ficha (PDF)</button><button type="button" class="btn line" data-fx="share">Compartir</button></div>'
       + '<p class="fx-sep">O por separado: <button type="button" class="fx-lk" data-fx="pdf1">solo la ficha</button> · <a href="' + pdfOff + '&dl=1">solo el PDF oficial del Catastro</a></p>'
       + '<p class="fx-no">¿No es tu inmueble o los datos no cuadran? <a target="_blank" rel="noopener" href="' + waLink('Hola, la ficha del Catastro no me cuadra.\n· Ref. catastral: ' + u.ref + '\n· Dirección: ' + [addr, where].filter(Boolean).join(', ') + '\n· Lo que no cuadra: ') + '">Escríbenos</a></p>'
       + (u.multi ? '<details class="fx-all"><summary>Ver los ' + own.length + ' elementos del edificio</summary>'
         + '<ul class="fx-parts">' + parts.map(function (c) { return '<li><span>' + esc(partWhere(c) || consName(c.n)) + '</span><span>' + esc(isCommon(c) ? 'Zonas comunes' : consName(c.n)) + '</span><b>' + fm(c.m) + ' m²</b></li>'; }).join('') + '</ul></details>'
         + '<div class="fx-whole"><p><b>¿Es tuyo el edificio completo?</b> Te preparamos un presupuesto a medida: fotos de cada vivienda, fachada con dron, tour y certificados.</p><a class="btn gold" target="_blank" rel="noopener" href="' + waLink('Hola, quiero un presupuesto para el edificio completo:\n· ' + addr + ' · ' + cpm + '\n· Ref. catastral: ' + u.ref + '\n· ' + fm(u.sfc) + ' m² según el Catastro (' + wholeDesc(parts) + ')\n· Me interesa: ') + '">Pedir presupuesto del edificio</a></div>' : '')
+      + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
       + '<div class="fx-docs"><h3>En la Sede del Catastro</h3><ul>'
       + '<li><a href="' + map + '" target="_blank" rel="noopener">Ver la parcela en el mapa del Catastro</a><small>Desde ahí se descargan el croquis por plantas y la foto de fachada, si existen.</small></li>'
       + '<li><a href="' + SEDE + 'Accesos/SECAccvr.aspx" target="_blank" rel="noopener">Consultar el valor de referencia</a><small>El comprador paga el impuesto de la compra (ITP) sobre este valor si es mayor que el precio. Se consulta con Cl@ve, DNI electrónico o certificado.</small></li>'
@@ -278,7 +278,8 @@
     }
     return entCache[k];
   }
-  var pctS = function (v) { return v == null ? '—' : (v < 1 ? String(Math.round(v * 10) / 10).replace('.', ',') : String(Math.round(v))) + ' %'; };
+  var pctS = function (v) { return v == null ? '—' : (v < 1 ? String(Math.round(v * 10) / 10).replace('.', ',') : String(Math.round(v))) + '\u00a0%'; };
+  var nb = function (s) { return String(s).replace(/ /g, '\u00a0'); };
   var linesS = function (o) { var l = String(o.lineas || '').split(',').filter(Boolean); return (o.modo === 'Metro' ? l.map(function (x) { return 'L' + x; }) : l).join(' · '); };
   function entRows(d) {
     var tr = d.transporte ? d.transporte.map(function (o) { return [o.nombre, o.modo + (linesS(o) ? ' · ' + linesS(o) : '') + (o.accesible ? ' · accesible' : ''), o.min]; }) : null;
@@ -292,8 +293,8 @@
   function zonaRows(z) {
     var mun = z.municipio || 'Municipio';
     return [
-      ['Renta media por hogar', z.renta && z.renta.hogar ? fm(z.renta.hogar) + ' € al año' : '—', z.rentaMun && z.rentaMun.hogar ? mun + ': ' + fm(z.rentaMun.hogar) + ' €' : ''],
-      ['Perfil de edad', z.edad ? pctS(z.edad.menores18) + ' menores de 18 · ' + pctS(z.edad.mayores65) + ' mayores de 65' : '—', z.edadMun ? mun + ': ' + pctS(z.edadMun.menores18) + ' · ' + pctS(z.edadMun.mayores65) : ''],
+      ['Renta media por hogar', z.renta && z.renta.hogar ? nb(fm(z.renta.hogar) + ' € al año') : '—', z.rentaMun && z.rentaMun.hogar ? mun + ': ' + fm(z.rentaMun.hogar) + ' €' : ''],
+      ['Perfil de edad', z.edad ? nb(pctS(z.edad.menores18) + ' menores de 18') + ' · ' + nb(pctS(z.edad.mayores65) + ' mayores de 65') : '—', z.edadMun ? mun + ': ' + pctS(z.edadMun.menores18) + ' · ' + pctS(z.edadMun.mayores65) : ''],
       ['Vecinos', z.vecinos ? fm(z.vecinos) + ' personas' : '—', 'En su sección censal'],
       ['Pisos turísticos', z.turisticas ? pctS(z.turisticas.pct) + ' de las viviendas' : '—', z.turisticasMun ? mun + ': ' + pctS(z.turisticasMun.pct) : '']
     ];
