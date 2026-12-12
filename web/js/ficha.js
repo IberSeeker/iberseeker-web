@@ -133,7 +133,7 @@
     if (pr.l.length === 1 && !fxAll) { selBox.hidden = true; return byRef(pr.l[0].ref); }
     fillUnits(pr.l, pr.multi);
     var dirs = []; units.forEach(function (u) { var a = cAddr(u); if (dirs.indexOf(a) < 0) dirs.push(a); });
-    var nt = window.IBSCAT ? [IBSCAT.note(pr, dirs.map(esc)), IBSCAT.dupFloors(units) ? IBSCAT.DUP_NOTE : ''].filter(Boolean).join(' ') : '';
+    var nt = window.IBSCAT ? [IBSCAT.note(pr, dirs.map(esc)), pr.hidden && IBSCAT.onlyStore(pr.l) ? IBSCAT.STORE_NOTE : '', IBSCAT.dupFloors(units) ? IBSCAT.DUP_NOTE : ''].filter(Boolean).join(' ') : '';
     if (nt) say(nt, 'warn');
   }
   /* Lista agrupada por dirección (si hay varias), bloque, escalera y planta */
@@ -142,7 +142,7 @@
     var groups = [], last = null;
     units.forEach(function (u, i) { var k = [multi ? cAddr(u) : '', u.bq, u.es, u.pt].join('|'); if (k !== last) { groups.push({ l: [multi ? cAddr(u) : '', u.bq ? 'Bloque ' + u.bq : '', u.es ? 'Esc. ' + u.es : '', cPlanta(u.pt) ? 'Planta ' + cPlanta(u.pt) : ''].filter(Boolean).join(' · ') || 'Inmuebles', o: [] }); last = k; } groups[groups.length - 1].o.push(i); });
     var more = '';
-    if (fxAll) { var oth = []; fxAll.u.forEach(function (u) { var a = cAddr(u); if (oth.indexOf(a) < 0 && !IBSCAT.same(u, fxWant)) oth.push(a); }); more = '<option value="all">' + esc('Ver también los de ' + oth.slice(0, 3).join(', ') + (oth.length > 3 ? '…' : '') + ' (misma parcela del Catastro)') + '</option>'; }
+    if (fxAll) { var ks = {}, oth = []; units.forEach(function (u) { ks[IBSCAT.key(u)] = 1; }); fxAll.u.forEach(function (u) { var a = cAddr(u); if (!ks[IBSCAT.key(u)] && oth.indexOf(a) < 0) oth.push(a); }); more = '<option value="all">' + esc('Ver también los de ' + oth.slice(0, 3).join(', ') + (oth.length > 3 ? '…' : '') + ' (misma parcela del Catastro)') + '</option>'; }
     sel.innerHTML = '<option value="">Elige planta y puerta (' + units.length + (multi ? ' en esta parcela' : ' en este portal') + ')</option>' + groups.map(function (g) {
       return '<optgroup label="' + esc(g.l) + '">' + g.o.map(function (i) { var u = units[i]; return '<option value="' + i + '">' + esc((u.pu ? cPuerta(u.pu) : cPlanta(u.pt) || 'Inmueble') + ' · ' + cUso(u.uso) + ' · ' + fm(u.sfc) + ' m²') + '</option>'; }).join('') + '</optgroup>';
     }).join('') + more + '<option value="none">Mi inmueble no está en la lista</option>';

@@ -103,6 +103,9 @@
   })();
   var DUP_NOTE = 'Hay pisos con la misma planta y puerta en distintas escaleras: comprueba la tuya. Si dudas, la referencia catastral del recibo del IBI lo aclara.';
   window.IBSCAT.DUP_NOTE = DUP_NOTE;
+  /* Número que en el Catastro solo tiene garajes o trasteros (p. ej., la rampa del garaje con su propio número) */
+  window.IBSCAT.onlyStore = function (l) { return l.length > 0 && l.every(function (u) { return /almac|estacion/i.test(u.uso || ''); }); };
+  window.IBSCAT.STORE_NOTE = 'En el Catastro, en este número solo hay garajes o trasteros. Si buscas una vivienda o un local, elige «Ver también…» al final de la lista.';
 
   /* ---------- Página actual ---------- */
   var current = document.body.dataset.page || 'inicio';
@@ -538,7 +541,7 @@
       var pr = IBSCAT.pick(r.u, catWant); catAll = pr.hidden ? r : null;
       catList(pr.l, pr.multi, r.dh);
       var dirs = []; pr.l.forEach(function (u) { var a = cAddr(u); if (dirs.indexOf(a) < 0) dirs.push(a); });
-      var nt = [IBSCAT.note(pr, dirs), IBSCAT.dupFloors(catUnits) ? IBSCAT.DUP_NOTE : ''].filter(Boolean).join(' ');
+      var nt = [IBSCAT.note(pr, dirs), pr.hidden && IBSCAT.onlyStore(pr.l) ? IBSCAT.STORE_NOTE : '', IBSCAT.dupFloors(catUnits) ? IBSCAT.DUP_NOTE : ''].filter(Boolean).join(' ');
       if (catUnits.length > 1) catMsg(nt, nt ? 'warn' : '');
     }
     function catList(all, multi, dh) {
@@ -556,7 +559,7 @@
       var groups = [], last = null;
       keep.forEach(function (u, i) { var k = [multi ? cAddr(u) : '', u.bq, u.es, u.pt].join('|'); if (k !== last) { groups.push({ l: [multi ? cAddr(u) : '', u.bq ? 'Bloque ' + u.bq : '', u.es ? 'Esc. ' + u.es : '', cPlanta(u.pt) ? 'Planta ' + cPlanta(u.pt) : ''].filter(Boolean).join(' · ') || 'Inmuebles', o: [] }); last = k; } groups[groups.length - 1].o.push(i); });
       var more = '';
-      if (catAll) { var oth = []; catAll.u.forEach(function (u) { var a = cAddr(u); if (oth.indexOf(a) < 0 && !IBSCAT.same(u, catWant)) oth.push(a); }); more = '<option value="all">Ver también los de ' + oth.slice(0, 3).join(', ') + (oth.length > 3 ? '…' : '') + ' (misma parcela del Catastro)</option>'; }
+      if (catAll) { var ks = {}, oth = []; keep.forEach(function (u) { ks[IBSCAT.key(u)] = 1; }); catAll.u.forEach(function (u) { var a = cAddr(u); if (!ks[IBSCAT.key(u)] && oth.indexOf(a) < 0) oth.push(a); }); more = '<option value="all">Ver también los de ' + oth.slice(0, 3).join(', ') + (oth.length > 3 ? '…' : '') + ' (misma parcela del Catastro)</option>'; }
       catSel.innerHTML = '<option value="">Elige planta y puerta (' + keep.length + where + ')</option>' + groups.map(function (g) {
         return '<optgroup label="' + g.l + '">' + g.o.map(function (i) { var u = keep[i]; return '<option value="' + i + '">' + (u.pu ? cPuerta(u.pu) : cPlanta(u.pt) || 'Inmueble') + ' · ' + cUso(u.uso) + ' · ' + fm(u.sfc) + ' m²</option>'; }).join('') + '</optgroup>';
       }).join('') + more + '<option value="none">Mi inmueble no está en la lista</option>';
