@@ -113,7 +113,7 @@
   function findParcel(it) {
     var my = ++cseq; box.hidden = true; selBox.hidden = true; say('Buscando el portal en el Catastro…');
     var fail = function () { if (my === cseq) escape('No hemos podido encontrarlo en el Catastro. Prueba con la referencia catastral.'); };
-    var byParcel = function (pc) { cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + pc, function (d) { if (my !== cseq) return; var r = cParse(d); if (!r || !r.u.length) return fail(); listUnits(r); }); };
+    var byParcel = function (pc) { cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + pc, function (d) { if (my !== cseq) return; var r = cParse(d); if (!r || !r.u.length) return fail(); listUnits(r, it.pn); }); };
     if (it.rc && /^[0-9A-Z]{14}$/i.test(it.rc)) return byParcel(it.rc);
     if (typeof it.lat !== 'number') return fail();
     cget('COVCCoordenadas.svc/json/Consulta_RCCOOR_Distancia?CoorX=' + it.lng + '&CoorY=' + it.lat + '&SRS=EPSG:4326', function (d) {
@@ -125,12 +125,22 @@
       var p = (m || l[0]).pc; byParcel(p.pc1 + p.pc2);
     });
   }
-  function listUnits(r) {
+  /* Una parcela del Catastro puede tener varios portales (p. ej., Hilarión Eslava 37 y 39): se muestran solo los del número buscado */
+  function pNum(u) { return +((u.dir && u.dir.pnp) || 0); }
+  function byPortal(l, pn) {
+    var ns = {}; l.forEach(function (u) { ns[pNum(u)] = 1; });
+    if (Object.keys(ns).length < 2) return { l: l, mp: false };
+    var f = pn ? l.filter(function (u) { var d = u.dir || {}; return pNum(u) === +pn || (d.snp && +d.snp === +pn); }) : [];
+    return f.length ? { l: f, mp: false } : { l: l, mp: true };
+  }
+  function listUnits(r, pn) {
     if (r.one) { selBox.hidden = true; var u0 = r.u[0], pp = preP && u0.multi ? (u0.cons || []).filter(function (c) { return pKey(c) === preP; })[0] : null; preP = ''; return render(u0, pp || null); }
-    units = r.u.slice().sort(function (a, b) { return cmp(a.bq, b.bq) || cmp(a.es, b.es) || cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); });
+    var bp = byPortal(r.u, pn), mp = bp.mp;
+    if (bp.l.length === 1) { selBox.hidden = true; return byRef(bp.l[0].ref); }
+    units = bp.l.slice().sort(function (a, b) { return (mp ? pNum(a) - pNum(b) : 0) || cmp(a.bq, b.bq) || cmp(a.es, b.es) || cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); });
     var groups = [], last = null;
-    units.forEach(function (u, i) { var k = [u.bq, u.es, u.pt].join('|'); if (k !== last) { groups.push({ l: [u.bq ? 'Bloque ' + u.bq : '', u.es ? 'Esc. ' + u.es : '', cPlanta(u.pt) ? 'Planta ' + cPlanta(u.pt) : ''].filter(Boolean).join(' · ') || 'Inmuebles', o: [] }); last = k; } groups[groups.length - 1].o.push(i); });
-    sel.innerHTML = '<option value="">Elige planta y puerta (' + units.length + ' en este portal)</option>' + groups.map(function (g) {
+    units.forEach(function (u, i) { var k = [mp ? pNum(u) : '', u.bq, u.es, u.pt].join('|'); if (k !== last) { groups.push({ l: [mp && pNum(u) ? 'Nº ' + pNum(u) : '', u.bq ? 'Bloque ' + u.bq : '', u.es ? 'Esc. ' + u.es : '', cPlanta(u.pt) ? 'Planta ' + cPlanta(u.pt) : ''].filter(Boolean).join(' · ') || 'Inmuebles', o: [] }); last = k; } groups[groups.length - 1].o.push(i); });
+    sel.innerHTML = '<option value="">Elige planta y puerta (' + units.length + (mp ? ' en esta parcela' : ' en este portal') + ')</option>' + groups.map(function (g) {
       return '<optgroup label="' + esc(g.l) + '">' + g.o.map(function (i) { var u = units[i]; return '<option value="' + i + '">' + esc((u.pu ? cPuerta(u.pu) : cPlanta(u.pt) || 'Inmueble') + ' · ' + cUso(u.uso) + ' · ' + fm(u.sfc) + ' m²') + '</option>'; }).join('') + '</optgroup>';
     }).join('') + '<option value="none">Mi inmueble no está en la lista</option>';
     selBox.hidden = false; say('');
