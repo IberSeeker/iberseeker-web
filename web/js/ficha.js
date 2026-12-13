@@ -191,8 +191,11 @@
     /* Viviendas por planta (lo más habitual, sin contar la baja) */
     var pp = {}, fr = {}; res.forEach(function (u) { var n = parseInt(u.pt, 10); if (!isNaN(n) && n >= 1) { var k = cAddr(u) + '|' + u.bq + '|' + u.es + '|' + n; pp[k] = (pp[k] || 0) + 1; } });
     Object.keys(pp).forEach(function (k) { fr[pp[k]] = (fr[pp[k]] || 0) + 1; });
-    var ks = Object.keys(fr), pf = ks.sort(function (a, b) { return fr[b] - fr[a] || b - a; })[0];
-    return { res: res.length, loc: list.length - res.length - st.length, st: st.length, ant: ant, mMin: m[0] || 0, mMax: m[m.length - 1] || 0, top: top, sot: sot, pf: +pf || 0, pfAll: ks.length === 1 };
+    var ks = Object.keys(fr), pf = ks.slice().sort(function (a, b) { return fr[b] - fr[a] || b - a; })[0];
+    var esc = {}; Object.keys(pp).forEach(function (k) { esc[k.split('|').slice(0, 3).join('|')] = 1; });
+    var nums = ks.map(Number);
+    return { res: res.length, loc: list.length - res.length - st.length, st: st.length, ant: ant, mMin: m[0] || 0, mMax: m[m.length - 1] || 0, top: top, sot: sot,
+      pf: +pf || 0, pfAll: ks.length === 1, nEsc: Object.keys(esc).length, pMin: nums.length ? Math.min.apply(null, nums) : 0, pMax: nums.length ? Math.max.apply(null, nums) : 0 };
   }
   function renderBuilding(list) {
     if (!list || !list.length) return;
@@ -210,7 +213,9 @@
       ['Año de construcción', esc(s.ant) || '—', 'Según el Catastro'],
       ['Tamaño de las viviendas', s.res ? (s.mMin === s.mMax ? fm(s.mMin) + ' m²' : 'De ' + fm(s.mMin) + ' a ' + fm(s.mMax) + ' m²') : '—', 'Construidos, según el Catastro'],
       ['Plantas', s.top ? 'Bajo + ' + s.top : 'Planta baja', s.sot ? s.sot + (s.sot === 1 ? ' sótano' : ' sótanos') : ''],
-      ['Viviendas por planta', s.pf ? String(s.pf) : '—', s.pf ? (s.pfAll ? 'En todas las plantas' : 'Lo más habitual en el portal') : ''],
+      /* Con varias escaleras, «por planta» engaña (Francos Rodríguez 47: 4 escaleras, de 1 a 4 por rellano) */
+      s.nEsc > 1 ? ['Escaleras', String(s.nEsc), (s.pMin === s.pMax ? s.pMin : 'De ' + s.pMin + ' a ' + s.pMax) + ' viviendas por rellano']
+        : ['Viviendas por planta', s.pf ? String(s.pf) : '—', s.pf ? (s.pfAll ? 'En todas las plantas' : 'Lo más habitual en el portal') : ''],
       ['Referencia de la parcela', '<span class="fx-ref">' + pc + '</span> <button type="button" class="fx-copy" data-copy="' + pc + '">Copiar</button>', 'Común a todo el edificio', 'fx-rc']
     ];
     box.innerHTML = '<header class="fx-top">'
