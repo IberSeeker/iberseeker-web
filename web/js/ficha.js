@@ -132,6 +132,7 @@
     fxAll = pr.hidden ? r : null;
     if (pr.l.length === 1 && !fxAll) { selBox.hidden = true; return byRef(pr.l[0].ref); }
     fillUnits(pr.l, pr.multi);
+    if (preB) { preB = false; var bl = preBP ? units.filter(function (u) { return cAddr(u) === preBP; }) : []; renderBuilding(bl.length ? bl : units); }
     var dirs = []; units.forEach(function (u) { var a = cAddr(u); if (dirs.indexOf(a) < 0) dirs.push(a); });
     var nt = window.IBSCAT ? [IBSCAT.note(pr, dirs.map(esc)), pr.hidden && IBSCAT.onlyStore(pr.l) ? IBSCAT.STORE_NOTE : '', IBSCAT.dupFloors(units) ? IBSCAT.DUP_NOTE : ''].filter(Boolean).join(' ') : '';
     if (nt) say(nt, 'warn');
@@ -176,6 +177,61 @@
     if (!/^[0-9A-Z]{20}$/.test(ref)) { say('La referencia catastral tiene 20 letras y números. La encontrarás en el recibo del IBI.', 'warn'); return; }
     units = []; selBox.hidden = true; byRef(ref);
   });
+
+  /* «¿No sabes el piso? Mira el edificio y su barrio» (13/12): para quien busca casa y no sabe el piso.
+     Con la lista del portal (sin elegir piso) se resume el edificio y se carga el mismo entorno que en la ficha. */
+  var preB = /[?&]ver=edificio\b/.test(location.search), preBP = '';
+  try { preBP = decodeURIComponent((location.search.match(/[?&]portal=([^&#]*)/) || [])[1] || '').replace(/\+/g, ' '); } catch (e) { preBP = ''; }
+  function bStats(list) {
+    var res = list.filter(function (u) { return /residen/i.test(u.uso); }), st = list.filter(function (u) { return /almac|estacion/i.test(u.uso); });
+    var ants = {}; list.forEach(function (u) { if (u.ant) ants[u.ant] = (ants[u.ant] || 0) + 1; });
+    var ant = Object.keys(ants).sort(function (a, b) { return ants[b] - ants[a]; })[0] || '';
+    var m = res.map(function (u) { return u.sfc; }).filter(Boolean).sort(function (a, b) { return a - b; });
+    var top = 0, sot = 0; list.forEach(function (u) { var n = parseInt(u.pt, 10); if (!isNaN(n)) { if (n > top) top = n; if (n < 0 && -n > sot) sot = -n; } });
+    /* Viviendas por planta (lo más habitual, sin contar la baja) */
+    var pp = {}, fr = {}; res.forEach(function (u) { var n = parseInt(u.pt, 10); if (!isNaN(n) && n >= 1) { var k = cAddr(u) + '|' + u.bq + '|' + u.es + '|' + n; pp[k] = (pp[k] || 0) + 1; } });
+    Object.keys(pp).forEach(function (k) { fr[pp[k]] = (fr[pp[k]] || 0) + 1; });
+    var ks = Object.keys(fr), pf = ks.sort(function (a, b) { return fr[b] - fr[a] || b - a; })[0];
+    return { res: res.length, loc: list.length - res.length - st.length, st: st.length, ant: ant, mMin: m[0] || 0, mMax: m[m.length - 1] || 0, top: top, sot: sot, pf: +pf || 0, pfAll: ks.length === 1 };
+  }
+  function renderBuilding(list) {
+    if (!list || !list.length) return;
+    var u0 = list[0], pc = u0.ref.slice(0, 14), s = bStats(list), addrs = [];
+    list.forEach(function (u) { var a = cAddr(u); if (a && addrs.indexOf(a) < 0) addrs.push(a); });
+    /* Varios portales de la misma calle: «Calle X 37 y 39» */
+    var stOf = function (a) { return a.replace(/\s+\d+(\s+[A-Z])?$/, ''); }, same = addrs.every(function (a) { return stOf(a) === stOf(addrs[0]); });
+    var nums = addrs.map(function (a) { return a.slice(stOf(a).length).trim(); });
+    var addr = addrs.length < 2 ? (addrs[0] || '') : same && addrs.length <= 4 ? stOf(addrs[0]) + ' ' + nums.slice(0, -1).join(', ') + ' y ' + nums[nums.length - 1] : addrs.length > 2 ? addrs[0] + ' y otras' : addrs.join(' y ');
+    var cpm = [u0.cp, tc(u0.muni || '')].filter(Boolean).join(' ');
+    cur = { ref: pc, del: u0.del, mun: u0.mun, ant: s.ant, parcela: 0, bldg: true, addr: addr, portal: addrs.length === 1 ? addrs[0] : '' }; curPart = null;
+    sel.value = '';
+    var otros = [s.loc ? s.loc + (s.loc === 1 ? ' local u oficina' : ' locales u oficinas') : '', s.st ? s.st + (s.st === 1 ? ' garaje o trastero' : ' garajes o trasteros') : ''].filter(Boolean).join(' · ');
+    var cards = [
+      ['Año de construcción', esc(s.ant) || '—', 'Según el Catastro'],
+      ['Tamaño de las viviendas', s.res ? (s.mMin === s.mMax ? fm(s.mMin) + ' m²' : 'De ' + fm(s.mMin) + ' a ' + fm(s.mMax) + ' m²') : '—', 'Construidos, según el Catastro'],
+      ['Plantas', s.top ? 'Bajo + ' + s.top : 'Planta baja', s.sot ? s.sot + (s.sot === 1 ? ' sótano' : ' sótanos') : ''],
+      ['Viviendas por planta', s.pf ? String(s.pf) : '—', s.pf ? (s.pfAll ? 'En todas las plantas' : 'Lo más habitual en el portal') : ''],
+      ['Referencia de la parcela', '<span class="fx-ref">' + pc + '</span> <button type="button" class="fx-copy" data-copy="' + pc + '">Copiar</button>', 'Común a todo el edificio', 'fx-rc']
+    ];
+    box.innerHTML = '<header class="fx-top">'
+      + '<div class="fx-h"><span class="eyebrow">El edificio y su barrio · datos públicos</span>'
+      + '<h2>' + esc(addr || 'Edificio') + '</h2><p>' + esc(['Todo el portal', cpm].filter(Boolean).join(' · ')) + '</p>'
+      + (fxWant && window.IBSCAT && !list.some(function (u) { return IBSCAT.same(u, fxWant); }) ? '<p class="fx-alt">Buscaste <b>' + esc(fxWant.t) + '</b>: en el Catastro, este edificio figura con la dirección de arriba.</p>' : '')
+      + '<img class="fx-logo" src="img/logo_header.png" alt="" width="440" height="322"></div>'
+      + '<figure class="fx-map" hidden><div class="fx-map-i"></div><figcaption>Parcela marcada en azul · Ortofoto PNOA © IGN · Cartografía © Catastro</figcaption></figure>'
+      + '</header>'
+      + '<h3 class="fx-sec">El edificio</h3>'
+      + '<div class="fx-key"><div class="fx-m2"><span>Viviendas</span><b>' + fm(s.res) + '</b>' + (otros ? '<small>' + esc(otros) + '</small>' : '') + '</div>'
+      + '<dl class="fx-grid">' + cards.map(function (r) { return '<div' + (r[3] ? ' class="' + r[3] + '"' : '') + '><dt>' + r[0] + '</dt><dd>' + r[1] + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</dd></div>'; }).join('') + '</dl></div>'
+      + '<p class="fx-more">¿Sabes el piso? <button type="button" class="fx-lk" data-fx="pick">Elígelo arriba</button> y verás sus metros exactos y su ficha completa.</p>'
+      + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
+      + '<div class="fx-act"><button type="button" class="btn line" data-fx="share">Compartir</button></div>'
+      + '<div class="fx-offer fx-offer-b"><div class="fx-offer-t"><small>¿Vendes un piso en este edificio?</small><b>Que lo recorran antes de visitarlo</b><span>Fotos HDR, vídeo, tour virtual 3D y plano con medidas. Elige tu piso y te damos el precio cerrado.</span></div><button type="button" class="btn gold" data-fx="pick">Elegir mi piso</button></div>'
+      + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Generado en iberseeker.com/ficha</p>';
+    box.hidden = false; say('');
+    loadMap(cur);
+  }
+  $('#fx-bldg-go').addEventListener('click', function () { renderBuilding(units); var h = $('.fx-top', box); if (h && h.getBoundingClientRect().top > innerHeight * .6) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 
   /* Ficha */
   var curPart = null, curMap = null, mapSeq = 0, coordCache = {};
@@ -549,9 +605,11 @@
     if (b.dataset.copy) return copy(b.dataset.copy, b);
     if (b.dataset.fx === 'pdf') doPdf(b, true);
     else if (b.dataset.fx === 'pdf1') doPdf(b, false);
+    else if (b.dataset.fx === 'pick') { selBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); sel.focus({ preventScroll: true }); }
     else if (b.dataset.fx === 'share') {
       /* Móvil: menú de compartir del teléfono; ordenador: copia el enlace */
-      var url = location.origin + refUrl(cur, curPart), title = 'Ficha del inmueble: ' + ([cAddr(cur), curPart ? partWhere(curPart) : cLabel(cur)].filter(Boolean).join(', '));
+      var url = location.origin + (cur.bldg ? '/ficha?ref=' + cur.ref + '&ver=edificio' + (cur.portal ? '&portal=' + encodeURIComponent(cur.portal) : '') : refUrl(cur, curPart));
+      var title = cur.bldg ? 'El edificio y su barrio: ' + cur.addr : 'Ficha del inmueble: ' + ([cAddr(cur), curPart ? partWhere(curPart) : cLabel(cur)].filter(Boolean).join(', '));
       if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: title, text: title, url: url }).catch(function () {});
       else { var o = b.textContent; var ok = function () { b.textContent = 'Enlace copiado'; setTimeout(function () { b.textContent = o; }, 1800); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { window.prompt('Copia el enlace:', url); }); else window.prompt('Copia el enlace:', url); }
