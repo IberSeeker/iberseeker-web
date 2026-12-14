@@ -279,7 +279,11 @@
       { id: 'plano', n: 'Plano 2D', p: 49, u: '', d: 'Plano de planta con medidas.', one: true },
       { id: 'cert', n: 'Certificado energético', p: [99, 119, 139, 159, 179], u: '', d: 'Técnico colegiado y registro oficial.', one: true }
     ];
-    var st = { pack: null, size: 0, q: {}, tipo: 'piso', loc: null, cat: null, whole: null, manual: false };
+    var st = { pack: null, size: 0, q: {}, tipo: 'piso', loc: null, cat: null, whole: null, manual: false, extra: 0, xOpen: false };
+    /* 14/12: metros que no salen en el Catastro (sótano, altillo, ampliación), indicados por el cliente: se suman para el tramo de precio */
+    var m2Tot = function () { return st.cat ? st.cat.sfc + (st.extra || 0) : 0; };
+    var keepCat = false;
+    var tramoTxt = function () { var x = st.extra || 0; return (x ? fm(st.cat.sfc) + ' + ' + fm(x) + ' m² que indicas = <b>' + fm(m2Tot()) + ' m²</b> · ' : '') + 'Precio para el tramo «' + SIZES[tierOf(m2Tot())] + '»'; };   /* al escribir los metros extra no se rehace el recuadro (no se pierde el foco) */
     var custom = function () { return false; };
     var tier = function () { return st.size; };
     /* Importes provisionales (27/11): el desplazamiento va incluido en el precio, sin línea aparte.
@@ -290,7 +294,7 @@
     var r9 = IBSPRICE.r9;
     var casaCert = function () { return st.tipo === 'casa' ? CASA_CERT : 0; };
     var tooFar = function () { return !!st.loc && st.loc.d > MAX_KM; };
-    var big = function () { return !!st.cat && st.cat.sfc > IBSPRICE.MAX_M2; };   /* precio cerrado hasta 750 m² según el Catastro */
+    var big = function () { return !!st.cat && m2Tot() > IBSPRICE.MAX_M2; };   /* precio cerrado hasta 750 m² según el Catastro */
     var consult = function () { return tooFar() || big() || !!st.whole; };   /* edificio completo: siempre presupuesto a medida */
     var ownFee = function () { return st.loc ? IBSPRICE.own(st.loc.d, st.loc.cap) : 0; };
     var techFee = function () { return st.loc ? IBSPRICE.tech(st.loc.d) : 0; };
@@ -360,13 +364,17 @@
           + '<tr class="sum"><td>Suma</td><td>' + eur(sum) + '</td></tr><tr><td>Redondeo hacia arriba a un precio terminado en 9</td><td>+ ' + eur(shown - sum) + '</td></tr>'
           + '<tr class="tot"><td>Precio que ve el cliente</td><td>' + (tooFar() ? 'A consultar' : eur(shown) + ' + IVA') + '</td></tr></table>';
       }
-      if (st.cat) {
-        /* Resultado fijo: los metros los da el Catastro; solo se puede cambiar entre piso y casa */
+      if (st.cat && !keepCat) {
+        /* Resultado fijo: los metros los da el Catastro; solo se puede cambiar entre piso y casa. Los metros extra son opcionales y van plegados */
         var c = st.cat;
         catMsg('<span class="ti-ok">Según el Catastro: <b>' + fm(c.sfc) + ' m² construidos</b> · ' + c.uso + (c.lbl !== 'Inmueble' ? ' · ' + c.lbl : '') + '</span>'
           + (c.cadr ? '<small class="ti-cadr">En el Catastro figura como ' + c.cadr + '</small>' : '')
-          + '<small>Ref. catastral ' + c.ref + ' · Precio para el tramo «' + SIZES[tierOf(c.sfc)] + '»</small>'
+          + '<small>Ref. catastral ' + c.ref + ' · <span id="cat-tramo">' + tramoTxt() + '</span></small>'
           + (c.res && !c.part ? '<span class="ti-tipo">Tipo <button type="button" class="chip" data-ctipo="piso" aria-pressed="' + (st.tipo === 'piso') + '">Piso</button><button type="button" class="chip" data-ctipo="casa" aria-pressed="' + (st.tipo === 'casa') + '">Casa o chalé</button></span>' + (st.tipo === 'casa' ? '<small>En casas y chalés, el certificado energético tiene otra tarifa.</small>' : '') : '')
+          + '<button type="button" class="cat-xbtn" aria-expanded="' + st.xOpen + '" aria-controls="cat-xbox">¿Tiene metros que no salen en el Catastro?</button>'
+          + '<span class="cat-xbox" id="cat-xbox"' + (st.xOpen ? '' : ' hidden') + '><small>Sótano, altillo o ampliación. Aproximado vale.</small>'
+          + '<span class="cat-xrow"><label for="cat-x">+</label><input id="cat-x" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0" value="' + (st.extra || '') + '"> m²</span>'
+          + '<small id="cat-xerr" class="cat-xerr" hidden>Escribe solo números, por ejemplo 50.</small></span>'
           + '<button type="button" class="cat-no">¿No es tu inmueble o los metros no cuadran?</button>'
           + '<button type="button" class="cat-go">' + (st.loc ? 'Listo: tus precios ya están calculados.' : 'Listo: precios calculados con esta superficie.') + ' <b>Ver precios ↓</b></button>', 'ok');
       }
@@ -384,7 +392,7 @@
         var txt = (consult() ? 'Hola, quiero consultar este trabajo:\n' : 'Hola, quiero pedir:\n') + lines.map(function (l) { return '· ' + l[0] + ': ' + (consult() ? '' : l[1]); }).join('\n') + (consult() ? '' : '\nTotal: ' + $('#o-total').textContent + ' (desplazamiento incluido)') + '\nDirección: ' + st.loc.label + (st.loc.muni && st.loc.label.indexOf(st.loc.muni) < 0 ? ', ' + st.loc.muni : '')
           + (st.whole ? '\nEdificio completo · ' + fm(st.whole.sfc) + ' m² según el Catastro · ' + st.whole.desc + '\nRef. catastral: ' + st.whole.ref : '')
           + (!st.cat && !st.whole ? '\nInmueble: ' + TIPO_L[st.tipo] + ' · ' + SIZES[st.size] + ' (elegido a mano, pendiente de confirmar con el Catastro)' : '')
-          + (st.cat ? '\nInmueble: ' + st.cat.uso + (st.cat.lbl !== 'Inmueble' ? ' · ' + st.cat.lbl : '') + ' · ' + fm(st.cat.sfc) + ' m² según el Catastro' + (st.cat.cadr ? '\nEn el Catastro figura como: ' + st.cat.cadr : '') + '\nRef. catastral: ' + st.cat.ref : '');
+          + (st.cat ? '\nInmueble: ' + st.cat.uso + (st.cat.lbl !== 'Inmueble' ? ' · ' + st.cat.lbl : '') + ' · ' + fm(st.cat.sfc) + ' m² según el Catastro' + (st.extra ? ' + ' + fm(st.extra) + ' m² indicados por el cliente (sótano, altillo o ampliación) = ' + fm(m2Tot()) + ' m²' : '') + (st.cat.cadr ? '\nEn el Catastro figura como: ' + st.cat.cadr : '') + '\nRef. catastral: ' + st.cat.ref : '');
         send.href = 'https://wa.me/34634323162?text=' + encodeURIComponent(txt); send.removeAttribute('aria-disabled');
       } else { send.href = 'https://wa.me/34634323162'; send.setAttribute('aria-disabled', 'true'); if (pk) send.textContent = 'Busca tu inmueble arriba'; }
     }
@@ -535,7 +543,7 @@
     }
     function catApply(u, casaLike) {
       st.cat = { ref: u.ref, sfc: u.sfc, uso: cUso(u.uso), lbl: cLabel(u) + (u.part ? ' (edificio sin pisos separados)' : ''), cadr: catWant && !u.part && !IBSCAT.same(u, catWant) ? cAddr(u) : '', res: /residen/i.test(u.uso), part: !!u.part, pk: u.part ? [u.es || '', u.pt || '', u.pu || '', String(u.lcd || '').toLowerCase().replace(/[^a-z]/g, '')].join('-') : '' };
-      st.whole = null; exits(false);
+      st.whole = null; exits(false); st.extra = 0; st.xOpen = false;
       st.size = tierOf(u.sfc);
       st.tipo = /residen/i.test(u.uso) ? (casaLike ? 'casa' : 'piso') : 'local';
       render();
@@ -604,6 +612,7 @@
     if (catRes) {
       catRes.addEventListener('click', function (e) {
         if (e.target.closest('.cat-go')) $('#pk-ctx').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (e.target.closest('.cat-xbtn')) { st.xOpen = !st.xOpen; render(); if (st.xOpen) { var xi = $('#cat-x'); if (xi) xi.focus(); } return; }
         var ct = e.target.closest('[data-ctipo]'); if (ct) { st.tipo = ct.dataset.ctipo; render(); return; }
         var w = e.target.closest('[data-w]');
         if (w && catWholeData) {
@@ -621,6 +630,13 @@
           return;
         }
         if (e.target.closest('.cat-no')) { var r0 = st.cat && st.cat.ref, keepU = catUnits, hadList = keepU.length > 1; catEscape('', r0); if (hadList) { catUnits = keepU; catBox.hidden = false; catSel.value = ''; } }
+      });
+      catRes.addEventListener('input', function (e) {
+        if (e.target.id !== 'cat-x' || !st.cat) return;
+        var v = e.target.value.trim(), ok = /^\d{0,4}$/.test(v), er = $('#cat-xerr'); if (er) er.hidden = ok; if (!ok) return;
+        st.extra = +v || 0; st.size = tierOf(m2Tot());
+        keepCat = true; try { render(); } finally { keepCat = false; }
+        var tt = $('#cat-tramo'); if (tt) tt.innerHTML = tramoTxt();
       });
       catSel.addEventListener('change', function () {
         if (catSel.value === 'none') { var keepU = catUnits; catEscape(''); catUnits = keepU; catBox.hidden = false; return; }

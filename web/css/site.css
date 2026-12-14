@@ -779,6 +779,14 @@ main { padding-top: 0; }
 .cat-opt[data-w="todo"] { background: var(--green); color: var(--ivory); }
 .cat-res .cat-back { display: block; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--muted); font-weight: 400; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
 .cat-res.esc .cat-go { display: block; }
+.cat-xbtn { display: block; margin-top: 8px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.cat-xbtn::after { content: ' +'; }
+.cat-xbtn[aria-expanded="true"]::after { content: ' −'; }
+.cat-xbox { display: block; margin-top: 6px; }
+.cat-xbox[hidden] { display: none; }
+.cat-xrow { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; color: var(--ink); }
+.cat-xrow input { width: 84px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 16px; }
+.cat-xerr { color: #a5402d !important; }
 .cat-no { display: block; margin-top: 8px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
 .fx-no { margin: -8px 0 0; font-size: 13px; color: var(--muted); }
 .fx-no a { color: var(--green); font-weight: 600; text-underline-offset: 3px; }
