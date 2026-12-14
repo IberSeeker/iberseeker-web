@@ -74,7 +74,7 @@
     /* 14/12: lo que escribe la gente, venga como venga («Ronda de Segovia 2 portal E, 5 B 28005 Madrid», «C/ Alcalá 200, esc. 2, 3º izda.»):
        se separan calle + número (+ letra del portal), que es lo único que entiende el buscador oficial (CartoCiudad), del resto:
        bloque, escalera, planta y puerta (para ir directo al inmueble) y el municipio (para ordenar las sugerencias). */
-    var NOISE = /\b(portal|escalera|esc|bloque|blq|bl|piso|planta|pl|puerta|pta|pt|numero|num|n|no|izquierda|izqda|izda|izq|derecha|dcha|dch|der|centro|ctro|interior|int|exterior|ext|bajo|bajos|bj|bjo|atico|at|entresuelo|entlo|entreplanta|principal|ppal|semisotano|sotano|madrid|espana|spain)\b/g;
+    var NOISE = /\b(portal|escalera|esc|bloque|blq|bl|piso|planta|pl|puerta|pta|pt|numero|num|n|no|izquierda|izqda|izda|izq|derecha|dcha|dch|der|centro|ctro|interior|int|exterior|ext|bajo|bajos|bj|bjo|atico|at|entresuelo|entlo|entreplanta|principal|ppal|semisotano|sotano|espana|spain)\b/g;
     var nrm = function (t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
     function puKey(v) {
       v = nrm(v).replace(/[.\s]/g, ''); if (!v) return '';
@@ -103,6 +103,8 @@
       if (at < 0) { r.q = t.replace(/\s+/g, ' ').trim(); return r; }
       var street = t.slice(0, at).replace(/[,;]+\s*$/, '').replace(/\b(n|nº|no|num|numero|número)\.?\s*$/i, '').trim();
       var num = +m[0], rest = t.slice(at + m[0].length).normalize('NFD').replace(/[\u0300-\u036f]/g, '');   /* sin tildes: «ático», «sótano» */
+      /* Pegados: «Bj2», «bajoizda» → «Bj 2», «bajo izda» */
+      rest = rest.replace(/([A-Za-z])(\d)/g, '$1 $2').replace(/\b(bajo|bj|entreplanta|entresuelo|atico|principal)(izquierda|izqda|izda|izq|derecha|dcha|dch|der|centro|ctro|[a-z])\b/gi, '$1 $2');
       var lx = rest.match(/^\s*-?\s*(bis|[A-Za-z])(?![A-Za-zÀ-ÿ0-9º])/i);
       if (lx) { r.x = lx[1].toUpperCase(); rest = rest.slice(lx[0].length); }
       var take = function (rx) { var k = rest.match(rx); if (k) { rest = rest.replace(k[0], ' '); return k[1]; } return ''; };
@@ -110,14 +112,14 @@
       if (por) { if (/^[A-Za-z]$/.test(por) && !r.x) r.x = por.toUpperCase(); else if (!/^[A-Za-z]$/.test(por)) r.es = por; }
       r.es = take(/\besc(?:alera|\.)?\s*(?:n?º?\.?\s*)?([A-Za-z0-9]{1,3})\b/i) || r.es;
       r.bq = take(/\b(?:bloque|blq?\.?)\s*(?:n?º?\.?\s*)?([A-Za-z0-9]{1,3})\b/i);
-      var DOOR = '([A-Za-z]{1,2}(?![A-Za-zÀ-ÿ])|\\d{1,2}(?!\\d)|izq(?:uierda|da)?\\.?|izqda\\.?|izda\\.?|dcha\\.?|derecha|der\\.?|dch\\.?|centro|ctro\\.?|interior|int\\.?|exterior|ext\\.?)';
+      var DOOR = '(izq(?:uierda|da)?\\.?|izqda\\.?|izda\\.?|dcha\\.?|derecha|der\\.?|dch\\.?|centro|ctro\\.?|interior|int\\.?|exterior|ext\\.?|\\d{1,2}[A-Za-z](?![A-Za-z])|[A-Za-z]{1,2}(?![A-Za-zÀ-ÿ])|\\d{1,2}(?!\\d))';
       var sp = rest.match(new RegExp('\\b(bajos?|bjo?|[áa]tico|at|entresuelo|entlo|entreplanta|principal|ppal|semis[óo]tano|s[óo]tano)\\b\\.?\\s*[-,·]?\\s*(?:(?:puerta|pta|pt)\\.?\\s*)?' + DOOR + '?', 'i'));
       var nf = rest.match(new RegExp('(?:\\b(?:piso|planta|pl)\\.?\\s*)?\\b(\\d{1,2})\\s*º?\\s*(?:piso|planta)?\\s*[-,·/]?\\s*(?:(?:puerta|pta|pt)\\.?\\s*)?' + DOOR + '?', 'i'));
       if (sp && (!nf || sp.index <= nf.index)) { r.pt = ptKey(sp[1]); r.pu = sp[2] ? puKey(sp[2]) : ''; rest = rest.replace(sp[0], ' '); }
       else if (nf) { r.pt = ptKey(nf[1]); r.pu = nf[2] ? puKey(nf[2]) : ''; rest = rest.replace(nf[0], ' '); }
       else { var dp = rest.match(new RegExp('\\b(?:puerta|pta)\\.?\\s*' + DOOR, 'i')); if (dp) { r.pu = puKey(dp[1]); rest = rest.replace(dp[0], ' '); } }
-      if (r.pu && !/^(\d+|[A-Z]{1,2}|IZ|DR|CN|INT|EXT)$/.test(r.pu)) r.pu = '';
-      r.tail = nrm(rest).replace(NOISE, ' ').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (r.pu && !/^(\d+|\d{1,2}[A-Z]|[A-Z]{1,2}|IZ|DR|CN|INT|EXT)$/.test(r.pu)) r.pu = '';
+      r.tail = nrm(rest).replace(NOISE, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 3; }).join(' ');   /* sobras de una o dos letras fuera */
       r.n = num; r.q = street + ' ' + num + (r.x && r.x !== 'BIS' ? ' ' + r.x : r.x === 'BIS' ? ' bis' : '') + (r.tail ? ', ' + r.tail : '');
       return r;
     }
