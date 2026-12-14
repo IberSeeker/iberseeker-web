@@ -804,6 +804,14 @@ main { padding-top: 0; }
 .fx-map { margin: 0; display: grid; gap: 6px; }
 .fx-map-i { position: relative; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: #dfe3da; border: 1px solid var(--line); }
 .fx-map-i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fx-map { position: relative; }
+.fx-map-i img.plano { background: #fff; }
+.fx-map-i.is-plano img.orto { visibility: hidden; }
+.fx-map-i:not(.is-plano) img.plano { display: none; }
+.fx-map-tg { position: absolute; top: 10px; right: 10px; display: flex; padding: 3px; gap: 2px; border-radius: 999px; background: rgba(250, 248, 243, .94); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.fx-map-tg button { padding: 6px 12px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.fx-map-tg button[aria-pressed="true"] { background: var(--green); color: var(--ivory); }
+@media (max-width: 480px) { .fx-map-tg { top: 8px; right: 8px; } .fx-map-tg button { padding: 5px 10px; font-size: 12px; } }
 .fx-map figcaption { font-size: 11.5px; color: var(--muted); }
 .fx-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 @media (min-width: 860px) { .fx-key { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); } }

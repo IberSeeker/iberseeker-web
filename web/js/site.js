@@ -71,7 +71,72 @@
         : 'En el Catastro, esta parcela figura con otras direcciones: ' + a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] + '. Elige tu piso en la que corresponda.';
       return '';
     }
-    return { core: core, sameSt: sameSt, key: key, want: want, same: same, pick: pick, pickParcel: pickParcel, dupFloors: dupFloors, note: note };
+    /* 14/12: lo que escribe la gente, venga como venga («Ronda de Segovia 2 portal E, 5 B 28005 Madrid», «C/ Alcalá 200, esc. 2, 3º izda.»):
+       se separan calle + número (+ letra del portal), que es lo único que entiende el buscador oficial (CartoCiudad), del resto:
+       bloque, escalera, planta y puerta (para ir directo al inmueble) y el municipio (para ordenar las sugerencias). */
+    var NOISE = /\b(portal|escalera|esc|bloque|blq|bl|piso|planta|pl|puerta|pta|pt|numero|num|n|no|izquierda|izqda|izda|izq|derecha|dcha|dch|der|centro|ctro|interior|int|exterior|ext|bajo|bajos|bj|bjo|atico|at|entresuelo|entlo|entreplanta|principal|ppal|semisotano|sotano|madrid|espana|spain)\b/g;
+    var nrm = function (t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+    function puKey(v) {
+      v = nrm(v).replace(/[.\s]/g, ''); if (!v) return '';
+      if (/^\d+$/.test(v)) return String(+v);
+      if (/^iz/.test(v)) return 'IZ'; if (/^(dr|dch|der|de$)/.test(v)) return 'DR'; if (/^(cn|ct|ce|ctro)/.test(v)) return 'CN';
+      if (/^int/.test(v)) return 'INT'; if (/^ext/.test(v)) return 'EXT';
+      return v.toUpperCase();
+    }
+    function ptKey(v) {
+      v = nrm(v).replace(/[.\sº°ª]/g, ''); if (!v) return '';
+      if (/^-?\d+$/.test(v)) return String(+v);
+      if (/^(bj|bajo|bjo|bajos)$/.test(v)) return '0'; if (/^(at|atico)$/.test(v)) return 'AT'; if (/^(en|entlo|entresuelo|entreplanta)$/.test(v)) return 'EN';
+      if (/^(pr|ppal|principal)$/.test(v)) return 'PR'; if (/^(ss|sm|semisotano)$/.test(v)) return 'SS'; if (/^sotano$/.test(v)) return '-1';
+      return v.toUpperCase();
+    }
+    function parseQ(s) {
+      var raw = String(s || '').replace(/\s+/g, ' ').trim(), r = { raw: raw, q: raw, tail: '', n: 0, x: '', bq: '', es: '', pt: '', pu: '' };
+      var t = raw.replace(/[ºª°]/g, 'º').replace(/\b\d{5}\b/g, ' ').replace(/\bc\s*\/\s*/i, 'Calle ');
+      var re = /\d{1,4}(?!\d)/g, m, at = -1;
+      while ((m = re.exec(t))) {
+        var before = t.slice(0, m.index), after = t.slice(m.index + m[0].length);
+        if ((before.match(/[A-Za-zÀ-ÿ]/g) || []).length < 3) continue;
+        if (/^\s*º?\s*de\s+[A-Za-zÀ-ÿ]/i.test(after)) continue;          /* «Calle 2 de Mayo», «1º de Mayo»: es parte del nombre */
+        at = m.index; break;
+      }
+      if (at < 0) { r.q = t.replace(/\s+/g, ' ').trim(); return r; }
+      var street = t.slice(0, at).replace(/[,;]+\s*$/, '').replace(/\b(n|nº|no|num|numero|número)\.?\s*$/i, '').trim();
+      var num = +m[0], rest = t.slice(at + m[0].length).normalize('NFD').replace(/[\u0300-\u036f]/g, '');   /* sin tildes: «ático», «sótano» */
+      var lx = rest.match(/^\s*-?\s*(bis|[A-Za-z])(?![A-Za-zÀ-ÿ0-9º])/i);
+      if (lx) { r.x = lx[1].toUpperCase(); rest = rest.slice(lx[0].length); }
+      var take = function (rx) { var k = rest.match(rx); if (k) { rest = rest.replace(k[0], ' '); return k[1]; } return ''; };
+      var por = take(/\bportal\s*(?:n?º?\.?\s*)?([A-Za-z0-9]{1,3})\b/i);
+      if (por) { if (/^[A-Za-z]$/.test(por) && !r.x) r.x = por.toUpperCase(); else if (!/^[A-Za-z]$/.test(por)) r.es = por; }
+      r.es = take(/\besc(?:alera|\.)?\s*(?:n?º?\.?\s*)?([A-Za-z0-9]{1,3})\b/i) || r.es;
+      r.bq = take(/\b(?:bloque|blq?\.?)\s*(?:n?º?\.?\s*)?([A-Za-z0-9]{1,3})\b/i);
+      var DOOR = '([A-Za-z]{1,2}(?![A-Za-zÀ-ÿ])|\\d{1,2}(?!\\d)|izq(?:uierda|da)?\\.?|izqda\\.?|izda\\.?|dcha\\.?|derecha|der\\.?|dch\\.?|centro|ctro\\.?|interior|int\\.?|exterior|ext\\.?)';
+      var sp = rest.match(new RegExp('\\b(bajos?|bjo?|[áa]tico|at|entresuelo|entlo|entreplanta|principal|ppal|semis[óo]tano|s[óo]tano)\\b\\.?\\s*[-,·]?\\s*(?:(?:puerta|pta|pt)\\.?\\s*)?' + DOOR + '?', 'i'));
+      var nf = rest.match(new RegExp('(?:\\b(?:piso|planta|pl)\\.?\\s*)?\\b(\\d{1,2})\\s*º?\\s*(?:piso|planta)?\\s*[-,·/]?\\s*(?:(?:puerta|pta|pt)\\.?\\s*)?' + DOOR + '?', 'i'));
+      if (sp && (!nf || sp.index <= nf.index)) { r.pt = ptKey(sp[1]); r.pu = sp[2] ? puKey(sp[2]) : ''; rest = rest.replace(sp[0], ' '); }
+      else if (nf) { r.pt = ptKey(nf[1]); r.pu = nf[2] ? puKey(nf[2]) : ''; rest = rest.replace(nf[0], ' '); }
+      else { var dp = rest.match(new RegExp('\\b(?:puerta|pta)\\.?\\s*' + DOOR, 'i')); if (dp) { r.pu = puKey(dp[1]); rest = rest.replace(dp[0], ' '); } }
+      if (r.pu && !/^(\d+|[A-Z]{1,2}|IZ|DR|CN|INT|EXT)$/.test(r.pu)) r.pu = '';
+      r.tail = nrm(rest).replace(NOISE, ' ').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      r.n = num; r.q = street + ' ' + num + (r.x && r.x !== 'BIS' ? ' ' + r.x : r.x === 'BIS' ? ' bis' : '') + (r.tail ? ', ' + r.tail : '');
+      return r;
+    }
+    /* ¿Este inmueble es la planta/puerta (y escalera/bloque) que escribió? */
+    function unitOk(u, r) {
+      var eq = function (a, b) { a = String(a || ''); b = String(b || ''); return /^\d+$/.test(a) && /^\d+$/.test(b) ? +a === +b : a.toUpperCase() === b.toUpperCase(); };
+      if (r.es && u.es && !eq(u.es, r.es)) return false;
+      if (r.bq && u.bq && !eq(u.bq, r.bq)) return false;
+      if (r.pt && ptKey(u.pt) !== r.pt) return false;
+      if (r.pu && puKey(u.pu) !== r.pu) return false;
+      return true;
+    }
+    function matchUnits(list, r) { if (!r || (!r.pt && !r.pu)) return null; return list.filter(function (u) { return unitOk(u, r); }); }
+    var isStore = function (u) { return /almac|estacion|suelo/i.test(u.uso || ''); };
+    /* «5º B», «esc. 2, bajo izda.»: lo que escribió, para los avisos */
+    function qTxt(q) { if (!q) return 'esa planta y puerta'; var pl = q.pt === '0' ? 'bajo' : q.pt === 'AT' ? 'ático' : q.pt === 'EN' ? 'entreplanta' : q.pt === 'PR' ? 'principal' : /^-?\d+$/.test(q.pt) ? q.pt + 'º' : '';
+      var pu = { IZ: 'izda.', DR: 'dcha.', CN: 'centro' }[q.pu] || q.pu; return [q.es ? 'esc. ' + q.es : '', [pl, pu].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'esa planta y puerta'; }
+    return { core: core, sameSt: sameSt, key: key, want: want, same: same, pick: pick, pickParcel: pickParcel, dupFloors: dupFloors, note: note,
+      parseQ: parseQ, matchUnits: matchUnits, isStore: isStore, qTxt: qTxt, ptKey: ptKey, puKey: puKey, nrm: nrm };
   })();
   /* ---------- Tarifas (comunes a Packs y Ficha: un solo sitio para cambiarlas) ----------
      Precios sin IVA por tramo de superficie construida (Catastro): hasta 90 · 90–150 · 150–300 · 300–500 · más de 500 m².
@@ -423,7 +488,7 @@
     }
     /* Buscador de direcciones reutilizable: CartoCiudad (IGN) + municipios sin conexión (solo en el campo Dirección) */
     function addrSearch(inp, sug, opt) {
-      var items = [], msg = '', act = -1, seq = 0, tmr = 0;
+      var items = [], msg = '', act = -1, seq = 0, tmr = 0, lastPQ = null;
       function show() {
         sug.innerHTML = items.map(function (it, i) { return '<li role="option" id="' + sug.id + '-' + i + '" aria-selected="' + (i === act) + '">' + it.t + '<small>' + it.s + '</small></li>'; }).join('') + (msg ? '<li class="msg" aria-disabled="true">' + msg + '</li>' : '');
         sug.hidden = !items.length && !msg; inp.setAttribute('aria-expanded', String(!sug.hidden));
@@ -431,6 +496,7 @@
       }
       function pick(i) {
         var it = items[i], my = ++seq; if (!it) return; items = []; msg = ''; show(); inp.value = it.t;
+        it.pq = lastPQ && (lastPQ.pt || lastPQ.pu) && (!it.pn || +it.pn === lastPQ.n) ? lastPQ : null;
         if (it.kind === 'mun' || (typeof it.lat === 'number' && (it.lat || it.lng))) return opt.onPick(it);
         if (opt.onWait) opt.onWait(it);
         jsonp('https://www.cartociudad.es/geocoder/api/geocoder/findJsonp?id=' + encodeURIComponent(it.id) + '&type=' + encodeURIComponent(it.type), function (d) {
@@ -449,10 +515,12 @@
         items = q.length >= 2 ? localSug(q) : []; msg = q.length >= 4 ? 'Buscando direcciones…' : ''; show();
         clearTimeout(tmr); if (q.length < 4) return;
         tmr = setTimeout(function () {
-          var base = 'https://www.cartociudad.es/geocoder/api/geocoder/candidatesJsonp?q=' + encodeURIComponent(q) + '&no_process=municipio,provincia,comunidad%20autonoma,poblacion,toponimo,expendeduria,punto_recarga_electrica,ngbe,carretera';
-          var got = [], left = 3, fail = 0, nq = norm(q), loc = localSug(q);
+          /* Solo calle + número (+ letra) al buscador oficial; planta y puerta se guardan para elegir el inmueble solo (IBSCAT.parseQ) */
+          var pq = IBSCAT.parseQ(q); lastPQ = pq;
+          var base = 'https://www.cartociudad.es/geocoder/api/geocoder/candidatesJsonp?q=' + encodeURIComponent(pq.q) + '&no_process=municipio,provincia,comunidad%20autonoma,poblacion,toponimo,expendeduria,punto_recarga_electrica,ngbe,carretera';
+          var got = [], left = 3, fail = 0, nq = norm(q), loc = localSug(q), nt0 = norm(pq.n ? pq.tail : '');
           var townFirst = !/\d/.test(q) && loc.length && loc[0].m.k.indexOf(nq) === 0;
-          var named = function (c) { return c.muni && nq.indexOf(norm(c.muni)) >= 0 ? 1 : 0; };
+          var named = function (c) { return c.muni && nt0 && nt0.indexOf(norm(c.muni)) >= 0 ? 1 : 0; };   /* «Ronda de Segovia» no es Segovia */
           var draw = function () {
             if (my !== seq) return;
             if (!got.length) {
@@ -549,14 +617,17 @@
       render();
     }
     /* Qué inmuebles de la parcela son los de la dirección buscada: ver IBSCAT al principio del archivo */
-    var catWant = null, catAll = null;
+    var catWant = null, catAll = null, catQ = null;
     function catShow(r) {
       if (r.multi) return catWhole(r.u[0], r.desc, r.parts);
       var pr = IBSCAT.pick(r.u, catWant); catAll = pr.hidden ? r : null;
-      catList(pr.l, pr.multi, r.dh);
+      var fq0 = catQ, how = catList(pr.l, pr.multi, r.dh);
+      if (how === 'auto') return;
       var dirs = []; pr.l.forEach(function (u) { var a = cAddr(u); if (dirs.indexOf(a) < 0) dirs.push(a); });
       var nt = [IBSCAT.note(pr, dirs), pr.hidden && IBSCAT.onlyStore(pr.l) ? IBSCAT.STORE_NOTE : '', IBSCAT.dupFloors(catUnits) ? IBSCAT.DUP_NOTE : ''].filter(Boolean).join(' ');
-      if (catUnits.length > 1) catMsg(nt, nt ? 'warn' : '');
+      if (how === 'varios') nt = 'Hay varios inmuebles con ' + IBSCAT.qTxt(fq0) + ' en este portal (por ejemplo, en distintas escaleras): elige el tuyo en la lista. ' + nt;
+      if (how === 'ninguno') nt = 'No encontramos ' + IBSCAT.qTxt(fq0) + ' en este portal del Catastro: elige tu piso en la lista. ' + nt;
+      if (catUnits.length > 1) catMsg(nt.trim(), nt ? 'warn' : '');
     }
     function catList(all, multi, dh) {
       var keep = all.filter(function (u) { return !/almac|estacion|suelo/i.test(u.uso); });
@@ -565,8 +636,13 @@
       keep.sort(function (a, b) { return (multi ? cmp(cAddr(a), cAddr(b)) : 0) || cmp(a.bq, b.bq) || cmp(a.es, b.es) || cOrd(a.pt) - cOrd(b.pt) || cmp(a.pu, b.pu); });
       catUnits = keep; catUnits.casaLike = !dh || nRes === 1;
       if (keep.length === 1 && !catAll) { catBox.hidden = true; catApply(keep[0], catUnits.casaLike); return; }
+      var fq = catQ, mm = fq ? IBSCAT.matchUnits(keep, fq) : null; catQ = null;
       fillSel(keep, multi ? ' en esta parcela' : ' en este portal', multi);
       catBox.hidden = false; catMsg('');
+      /* Si escribió planta y puerta («5 B») y en el portal hay una sola así, se elige sola; la lista sigue ahí para cambiarla */
+      if (mm && mm.length === 1) { catSel.value = String(keep.indexOf(mm[0])); catApply(mm[0], catUnits.casaLike); return 'auto'; }
+      if (mm && mm.length > 1) return 'varios';
+      if (mm) return 'ninguno';
     }
     /* Lista agrupada por dirección (si hay varias), bloque, escalera y planta: en portales grandes se recorre mucho mejor */
     function fillSel(keep, where, multi) {
@@ -580,7 +656,7 @@
     }
     function catFind(it) {
       var my = ++cseq; st.cat = null; st.whole = null; catUnits = []; catBox.hidden = true; exits(false);
-      catWant = IBSCAT.want(it); catAll = null;
+      catWant = IBSCAT.want(it); catAll = null; catQ = it.pq || null;
       if (it.type && it.type !== 'portal') { catMsg('Añade el número del portal para buscarlo en el Catastro.', 'wait'); render(); return; }
       catMsg('Buscando el inmueble en el Catastro…', 'wait'); render();
       var fail = function () { if (my === cseq) catEscape('No hemos podido encontrarlo en el Catastro.'); };
