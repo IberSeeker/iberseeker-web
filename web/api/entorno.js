@@ -264,8 +264,11 @@ async function inundaT(p, capa) {
   var m = (await r.text()).match(/GRAY_INDEX = (\S+)/); if (!m) throw new Error('sin respuesta');
   var v = parseFloat(m[1]); return v > 0 && v < 100 ? Math.round(v * 10) / 10 : 0;
 }
+async function inundaR(p, capa) { // la IDEE devuelve 503 a ratos: un reintento
+  try { return await inundaT(p, capa); } catch (e) { await new Promise(function (r) { setTimeout(r, 800); }); return inundaT(p, capa); }
+}
 async function inundable(p) {
-  var t500 = await inundaT(p, 'NZ.Flood.FluvialT500'); // de una en una: la IDEE devuelve 503 con varias seguidas
+  var t500 = await inundaR(p, 'NZ.Flood.FluvialT500'); // de una en una: la IDEE devuelve 503 con varias seguidas
   return { t500: t500, t100: t500 ? await inundaT(p, 'NZ.Flood.FluvialT100').catch(function () { return 0; }) : 0 };
 }
 
@@ -302,7 +305,7 @@ module.exports = async function (req, res) {
     else if (o && o.colegios) { out.colegios = { lista: o.colegios, instituto: null, infantil: o.infantiles[0] || null }; out.fuentes.colegios = 'osm'; }
     if (madrid && med) { out.salud = aytoMed(med, p); out.fuentes.salud = 'ayto'; }
     else if (o && o.salud) { out.salud = o.salud; out.fuentes.salud = 'osm'; }
-    var completo = z && tr && o && (!madrid || (edu && med));
+    var completo = z && tr && o && (!madrid || (edu && med)) && out.inundable && (!rc || out.fibra); /* si falta algo, se vuelve a pedir en 10 min */
     if (q.debug === '1') out.debug = ['zona', 'transporte', 'osm', 'ayto-edu', 'ayto-med', 'inundable', 'fibra'].map(function (n, i) { return n + ': ' + (r[i].status === 'fulfilled' ? (r[i].value ? 'ok' : 'vacío') : String(r[i].reason && (r[i].reason.errors ? r[i].reason.errors.map(String).join(' / ') : r[i].reason.message || r[i].reason)).slice(0, 300)); });
     send(res, 200, out, completo ? 604800 : 600);
   } catch (err) {

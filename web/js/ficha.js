@@ -376,11 +376,14 @@
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
       .then(function (t) { var m = t.match(/GRAY_INDEX = (\S+)/); if (!m) throw new Error('idee'); var v = parseFloat(m[1]); return v > 0 && v < 100 ? Math.round(v * 10) / 10 : 0; });
   }
+  function inuTry(c, capa, n) { // la IDEE falla a ratos (503): hasta dos reintentos
+    return inuQ(c, capa).catch(function (e) { if (!n) throw e; return new Promise(function (r) { setTimeout(r, 700); }).then(function () { return inuTry(c, capa, n - 1); }); });
+  }
   function inuFetch(c) {
-    var q = inuQ(c, 'NZ.Flood.FluvialT500').then(function (v) {
-      return v ? inuQ(c, 'NZ.Flood.FluvialT100').then(function (w) { return { t500: v, t100: w }; }, function () { return { t500: v, t100: 0 }; }) : { t500: 0, t100: 0 };
+    var q = inuTry(c, 'NZ.Flood.FluvialT500', 2).then(function (v) {
+      return v ? inuTry(c, 'NZ.Flood.FluvialT100', 1).then(function (w) { return { t500: v, t100: w }; }, function () { return { t500: v, t100: 0 }; }) : { t500: 0, t100: 0 };
     });
-    return Promise.race([q, new Promise(function (r) { setTimeout(function () { r(null); }, 6000); })]).catch(function () { return null; });
+    return Promise.race([q, new Promise(function (r) { setTimeout(function () { r(null); }, 8000); })]).catch(function () { return null; });
   }
   function entFetch(c, u) {
     var k = c.y.toFixed(5) + ',' + c.x.toFixed(5);
