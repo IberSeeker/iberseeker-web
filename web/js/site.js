@@ -274,8 +274,8 @@
       { id: 'dron', n: 'Dron exterior', p: [149, 169, 189, 209, 229], u: '', d: 'Fotos aéreas y vídeo aéreo del exterior y el entorno.', one: true },
       { id: 'd360', n: 'Dron 360', p: 249, u: '', d: 'Un plano secuencia por escalera, patio o azotea.', one: true },
       { id: 'fpvint', n: 'Vuelo FPV interior', soon: true, d: 'Un recorrido completo por dentro de la vivienda, sin cortes.' },
-      { id: 'tour', n: 'Tour virtual 3D', p: [99, 114, 129, 144, 159], u: '', d: 'Recorrido 3D con 6 meses de alojamiento.', one: true },
-      { id: 'plano', n: 'Plano 2D', p: 49, u: '', d: 'Se saca del tour; solo junto al tour.', one: true, needs: 'tour' },
+      { id: 'tour', n: 'Tour virtual 3D', p: [99, 114, 129, 144, 159], u: '', d: 'Recorrido 3D. Incluye 3 meses online; si sigue en venta, lo mantenemos activo.', one: true },
+      { id: 'plano', n: 'Plano 2D', p: 49, combo: 39, u: '', d: 'Plano de planta con medidas. Con el tour, 39 €.', one: true },
       { id: 'cert', n: 'Certificado energético', p: [99, 119, 139, 159, 179], u: '', d: 'Técnico colegiado y registro oficial.', one: true }
     ];
     var st = { pack: null, size: 0, q: {}, tipo: 'piso', loc: null, cat: null, whole: null, manual: false };
@@ -294,7 +294,8 @@
     var ownFee = function () { return st.loc ? IBSPRICE.own(st.loc.d, st.loc.cap) : 0; };
     var techFee = function () { return st.loc ? IBSPRICE.tech(st.loc.d) : 0; };
     var pkPrice = function (P) { return r9(P.p[tier()] + (P.inc.indexOf('cert') >= 0 ? casaCert() + techFee() : 0) + ownFee()); };
-    var xPrice = function (x) { if (x.soon) return 0; var v = typeof x.p === 'number' ? x.p : x.p[tier()]; return x.id === 'cert' ? r9(v + casaCert() + techFee()) : v; };
+    var withTour = function (x) { return !!x.combo && st.q.tour > 0; };   /* plano: 49 € suelto, 39 € si va con el tour (combo) */
+    var xPrice = function (x) { if (x.soon) return 0; var v = withTour(x) ? x.combo : typeof x.p === 'number' ? x.p : x.p[tier()]; return x.id === 'cert' ? r9(v + casaCert() + techFee()) : v; };
     function km(n) { return n.toFixed(1).replace('.', ',') + ' km'; }
     function eur(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €'; }
     EXTRAS.forEach(function (x) { st.q[x.id] = 0; });
@@ -303,7 +304,7 @@
       var li = document.createElement('li'); li.dataset.x = x.id;
       li.innerHTML = '<div><b>' + x.n + '</b><span class="xp"></span></div><div class="stepper"><button type="button" aria-label="Quitar ' + x.n + '">−</button><output>0</output><button type="button" aria-label="Añadir ' + x.n + '">+</button></div><p>' + x.d + '</p><span class="why-off" hidden></span>';
       var bs = li.querySelectorAll('button');
-      bs[0].addEventListener('click', function () { st.q[x.id] = Math.max(0, st.q[x.id] - 1); if (x.id === 'tour' && st.q.tour === 0) st.q.plano = 0; render(); });
+      bs[0].addEventListener('click', function () { st.q[x.id] = Math.max(0, st.q[x.id] - 1); render(); });
       bs[1].addEventListener('click', function () { st.q[x.id] = x.one ? 1 : st.q[x.id] + 1; render(); });
       list.appendChild(li);
     });
@@ -341,7 +342,7 @@
         var w = li.querySelector('.why-off'); w.hidden = !why || !off; w.textContent = why;
         var bs = li.querySelectorAll('button'); bs[0].disabled = off || st.q[x.id] === 0; bs[1].disabled = off || (x.one && st.q[x.id] >= 1);
         li.querySelector('output').textContent = st.q[x.id];
-        if (st.q[x.id] > 0) { var s = xp * st.q[x.id]; total += s; lines.push([x.n + (st.q[x.id] > 1 ? ' × ' + st.q[x.id] : ''), med && typeof x.p !== 'number' ? 'a medida' : eur(s)]); }
+        if (st.q[x.id] > 0) { var s = xp * st.q[x.id]; total += s; lines.push([x.n + (withTour(x) ? ' (con el tour)' : '') + (st.q[x.id] > 1 ? ' × ' + st.q[x.id] : ''), med && typeof x.p !== 'number' ? 'a medida' : eur(s)]); }
       });
       var calc = $('#calc');
       if (calc) {
