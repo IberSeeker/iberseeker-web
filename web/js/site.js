@@ -122,7 +122,11 @@
       r.tail = nrm(rest).replace(NOISE, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 3; }).join(' ');   /* sobras de una o dos letras fuera */
       /* Al buscador solo va el municipio (palabras de 4 letras o más); restos como «izb» confundirían */
       var town = r.tail.split(' ').some(function (w) { return w.length >= 4; }) ? r.tail : '';
-      r.n = num; r.q = street + ' ' + num + (r.x && r.x !== 'BIS' ? ' ' + r.x : r.x === 'BIS' ? ' bis' : '') + (town ? ', ' + town : '');
+      var tail2 = (r.x && r.x !== 'BIS' ? ' ' + r.x : r.x === 'BIS' ? ' bis' : '') + (town ? ', ' + town : '');
+      r.n = num; r.q = street + ' ' + num + tail2;
+      /* Por si el tipo de vía no es el oficial («C/ Albufera» es Avenida): la misma búsqueda sin «Calle de…» */
+      var bare = street.replace(/^(calle|cl|avenida|avda\.?|av\.?|paseo|p[ºo]\.?|plaza|pza\.?|pl\.?|ronda|camino|cmno\.?|carretera|ctra\.?|glorieta|travesia|travesía|costanilla|cuesta|callejón|callejon|pasaje|urbanizacion|urbanización)\s+((de\s+(la|las|los)|del|de)\s+)?/i, '');
+      r.alt = bare && bare !== street && bare.length >= 3 ? bare + ' ' + num + tail2 : '';
       return r;
     }
     /* ¿Este inmueble es la planta/puerta (y escalera/bloque) que escribió? */
@@ -138,11 +142,17 @@
     var isStore = function (u) { return /almac|estacion|suelo/i.test(u.uso || ''); };
     /* «5º B», «esc. 2, bajo izda.»: lo que escribió, para los avisos */
     /* Para ordenar sugerencias: primero las que tienen el mismo número y la misma letra que lo escrito */
+    /* Cuántas palabras del municipio aparecen detrás del número («Las Rozas de Madrid» gana a «Madrid» si se escribió «Las Rozas») */
+    var ART = { los: 1, las: 1, del: 1 };
+    function town(c, q) {
+      if (!c.muni || !q || !q.n || !q.tail) return 0; var tw = ' ' + nrm(q.tail).replace(/[^a-z0-9]+/g, ' ') + ' ';
+      return nrm(c.muni).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(function (w) { return w.length >= 3 && !ART[w] && tw.indexOf(' ' + w + ' ') >= 0; }).length;
+    }
     function exact(c, q) { if (!q || !q.n) return 0; return (+c.portalNumber === q.n ? 2 : 0) + (q.x ? (nrm(c.extension) === nrm(q.x) ? 1 : 0) : (!c.extension ? 1 : 0)); }
     function qTxt(q) { if (!q) return 'esa planta y puerta'; var pl = q.pt === '0' ? 'bajo' : q.pt === 'AT' ? 'ático' : q.pt === 'EN' ? 'entreplanta' : q.pt === 'PR' ? 'principal' : /^-?\d+$/.test(q.pt) ? q.pt + 'º' : '';
       var pu = { IZ: 'izda.', DR: 'dcha.', CN: 'centro' }[q.pu] || q.pu; return [q.es ? 'esc. ' + q.es : '', [pl, pu].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'esa planta y puerta'; }
     return { core: core, sameSt: sameSt, key: key, want: want, same: same, pick: pick, pickParcel: pickParcel, dupFloors: dupFloors, note: note,
-      parseQ: parseQ, matchUnits: matchUnits, isStore: isStore, qTxt: qTxt, exact: exact, ptKey: ptKey, puKey: puKey, nrm: nrm };
+      parseQ: parseQ, matchUnits: matchUnits, isStore: isStore, qTxt: qTxt, exact: exact, town: town, ptKey: ptKey, puKey: puKey, nrm: nrm };
   })();
   /* ---------- Tarifas (comunes a Packs y Ficha: un solo sitio para cambiarlas) ----------
      Precios sin IVA por tramo de superficie construida (Catastro): hasta 90 · 90–150 · 150–300 · 300–500 · más de 500 m².
@@ -523,10 +533,10 @@
         tmr = setTimeout(function () {
           /* Solo calle + número (+ letra) al buscador oficial; planta y puerta se guardan para elegir el inmueble solo (IBSCAT.parseQ) */
           var pq = IBSCAT.parseQ(q); lastPQ = pq;
-          var base = 'https://www.cartociudad.es/geocoder/api/geocoder/candidatesJsonp?q=' + encodeURIComponent(pq.q) + '&no_process=municipio,provincia,comunidad%20autonoma,poblacion,toponimo,expendeduria,punto_recarga_electrica,ngbe,carretera';
           var got = [], left = 3, fail = 0, nq = norm(q), loc = localSug(q), nt0 = norm(pq.n ? pq.tail : '');
           var townFirst = !/\d/.test(q) && loc.length && loc[0].m.k.indexOf(nq) === 0;
-          var named = function (c) { return c.muni && nt0 && nt0.indexOf(norm(c.muni)) >= 0 ? 1 : 0; };   /* «Ronda de Segovia» no es Segovia */
+          var named = function (c) { return IBSCAT.town(c, pq); };   /* el municipio cuenta solo detrás del número: «Ronda de Segovia» no es Segovia */
+          var retried = false;
           var draw = function () {
             if (my !== seq) return;
             if (!got.length) {
@@ -537,10 +547,16 @@
               .map(function (c) { return { kind: 'dir', t: tc(c.address), s: (c.postalCode ? c.postalCode + ' · ' : '') + (c.province && c.province !== 'Madrid' ? c.province + ' · ' : '') + (c.type === 'portal' ? 'Dirección' : 'Calle'), id: c.id, type: c.type, lat: c.lat, lng: c.lng, rc: c.refCatastral, pn: c.portalNumber, ext: c.extension || '' }; });
             msg = ''; items = (townFirst ? loc.slice(0, 2).concat(dir) : dir.concat(loc)).slice(0, 7); show();
           };
-          var add = function (k) { return function (d) { left--; if (d === null) fail++; else (d || []).forEach(function (c, i) { if (!got.some(function (g) { return g.id === c.id; })) { c._r = k * 100 + i; got.push(c); } }); draw(); }; };
-          jsonp(base + '&limit=6&provincia_filter=Madrid', add(0));
-          jsonp(base + '&limit=6&provincia_filter=Toledo', add(1));
-          jsonp(base + '&limit=6&provincia_filter=Guadalajara,Segovia,Avila,Cuenca', add(2));
+          var add = function (k) { return function (d) { left--; if (d === null) fail++; else (d || []).forEach(function (c, i) { if (!got.some(function (g) { return g.id === c.id; })) { c._r = k * 100 + i; got.push(c); } });
+            if (!left && !retried && pq.alt && !got.some(function (c) { return IBSCAT.exact(c, pq) >= 2; })) { retried = true; left = 3; fire(pq.alt, 3); }
+            draw(); }; };
+          var fire = function (qq, k0) {
+            var b = 'https://www.cartociudad.es/geocoder/api/geocoder/candidatesJsonp?q=' + encodeURIComponent(qq) + '&no_process=municipio,provincia,comunidad%20autonoma,poblacion,toponimo,expendeduria,punto_recarga_electrica,ngbe,carretera';
+            jsonp(b + '&limit=6&provincia_filter=Madrid', add(k0));
+            jsonp(b + '&limit=6&provincia_filter=Toledo', add(k0 + 1));
+            jsonp(b + '&limit=6&provincia_filter=Guadalajara,Segovia,Avila,Cuenca', add(k0 + 2));
+          };
+          fire(pq.q, 0);
         }, 280);
       });
       inp.addEventListener('keydown', function (e) {
