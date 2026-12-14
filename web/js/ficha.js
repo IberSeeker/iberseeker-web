@@ -304,9 +304,9 @@
       + '</ul></div>'
       + '<section class="fx-cee"><h3>Certificado energético: obligatorio para anunciar</h3>'
       + '<p>Sin él no se puede publicar la letra ni firmar ante notario. Vale 10 años (5 si la letra es G). <b>¿No lo tienes, no lo encuentras o está caducado?</b> Lo hacemos: técnico colegiado, visita y registro en la Comunidad de Madrid.</p>'
-      + '<div class="fx-row"><span class="fx-price">' + (u.multi ? 'Para un piso de este edificio o el edificio completo: <b>consúltanos</b>' : 'Para este inmueble, desde <b>' + certFrom(u) + ' €</b> + IVA') + '</span>'
+      + '<div class="fx-row"><span class="fx-price"' + (u.multi ? '>Para un piso de este edificio o el edificio completo: <b>consúltanos</b>' : ' id="fx-cee-p">' + certPrice(u, null)) + '</span>'
       + '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/34634323162?text=' + encodeURIComponent(certText(u, part)) + '">Pedirlo por WhatsApp</a></div>'
-      + '<small class="fx-note">' + (u.multi ? '' : '«Desde» porque fuera de la M-40 se suma el desplazamiento del técnico. ') + 'También va incluido en los packs Integral y Élite.</small></section>'
+      + '<small class="fx-note">También va incluido en los packs Integral y Élite.</small></section>'
       + '<details class="fx-src" id="fx-src" hidden><summary>Fuentes de los datos</summary><p></p></details>'
       + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Ficha generada en iberseeker.com' + refUrl(u, part) + '</p>';
     box.hidden = false;
@@ -339,7 +339,10 @@
     if (q.consult) return '<small>Para este inmueble</small><b>Pack ' + P.n + ' · presupuesto a medida</b><span>' + (sp.m2 > IBSPRICE.MAX_M2 ? 'Más de ' + fm(IBSPRICE.MAX_M2) + ' m²' : 'Fuera de nuestra zona habitual') + ': cuéntanos y te respondemos.</span>';
     return '<small>Para este inmueble · ' + fm(sp.m2) + ' m²</small><b>Pack ' + P.n + ' · ' + (c.est ? 'desde ' : '') + fm(q.price) + ' € <i>+ IVA</i></b><span>' + q.fotos + ' ' + inc + '.' + (c.est ? ' El precio cerrado con desplazamiento, en Packs.' : ' Desplazamiento incluido.') + (sp.id === 'elite' ? ' *Dron sujeto a revisión de la zona de vuelo.' : '') + '</span>';
   }
-  function fillOffer(u, part, c) { var o = $('#fx-offer .fx-offer-t', box); if (o && cur === u) o.innerHTML = offerText(u, part, c || null); }
+  function fillOffer(u, part, c) {
+    var o = $('#fx-offer .fx-offer-t', box); if (o && cur === u) o.innerHTML = offerText(u, part, c || null);
+    var e = $('#fx-cee-p', box); if (e && cur === u) e.innerHTML = certPrice(u, c || null);
+  }
   /* Mapa: ortofoto del IGN con la parcela resaltada por el Catastro (WMS libres; se usan también para el PDF) */
   function mapUrls(c, u, w, h) {
     w = w || 960; h = h || 600;
@@ -578,7 +581,14 @@
       });
     });
   }
-  /* Certificado: misma tabla que el extra de Packs (site.js): 99 / 119 / 139 / 159 / 179 € por tramo; casas y chalés +50 €. «Desde»: sin el desplazamiento del técnico. */
+  /* Certificado: misma tabla que el extra de Packs (site.js): 99 / 119 / 139 / 159 / 179 € por tramo; casas y chalés +50 €.
+     En la ficha, precio cerrado: se suma el desplazamiento del técnico según dónde está el inmueble (14/12, sin «desde»). */
+  function certPrice(u, c) {
+    if (!c) return 'Para este inmueble: <span class="fx-offer-wait">calculando el precio…</span>';
+    var k = window.IBSPRICE ? IBSPRICE.toKm(c.x, c.y) : [0, 0], d = Math.hypot(k[0], k[1]);
+    if (c.est || !window.IBSPRICE || d > IBSPRICE.MAX_KM) return 'Para este inmueble: <b>consúltanos</b>';
+    return 'Para este inmueble: <b>' + fm(IBSPRICE.r9(certFrom(u) + IBSPRICE.tech(d))) + ' €</b> + IVA';
+  }
   var CERT = [99, 119, 139, 159, 179], tierOf = function (m) { return m <= 90 ? 0 : m <= 150 ? 1 : m <= 300 ? 2 : m <= 500 ? 3 : 4; };
   function certFrom(u) { var casa = /residen/i.test(u.uso) && !u.dh && !u.multi; var v = CERT[tierOf(u.sfc)] + (casa ? 50 : 0); return Math.ceil((v + 1) / 10) * 10 - 1; }
   function certText(u, p) { return 'Hola, quiero el certificado energético para:\n· ' + [cAddr(u), p ? partWhere(p) : cLabel(u)].filter(Boolean).join(', ') + ' · ' + [u.cp, tc(u.muni || '')].filter(Boolean).join(' ') + '\n· Ref. catastral: ' + u.ref + '\n· ' + (p ? fm(p.m) + ' m² según el Catastro (' + consName(p.n).toLowerCase() + ', edificio sin división horizontal)' : fm(u.sfc) + ' m² construidos según el Catastro (' + cUso(u.uso).toLowerCase() + ')'); }
