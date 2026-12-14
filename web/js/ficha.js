@@ -94,7 +94,7 @@
       var add = function (k) { return function (d) {
         left--; (d || []).forEach(function (c, i) { if (!got.some(function (g) { return g.id === c.id; })) { c._r = k * 100 + i; got.push(c); } });
         /* Ningún portal con ese número: se repite sin el tipo de vía («C/ Albufera» es Avenida) */
-        if (!left && !retried && pq.alt && !got.some(function (c) { return IBSCAT.exact(c, pq) >= 2; })) { retried = true; left = 3; fire(pq.alt, 3); }
+        if (!left && !retried && window.IBSCAT && IBSCAT.needAlt(got, pq)) { retried = true; left = 3; fire(pq.alt, 3); }
         if (my !== sseq) return;
         if (!got.length) { smsg = left ? 'Buscando direcciones…' : 'No encontramos esa dirección. Prueba solo con la calle y el número, o con la referencia catastral del recibo del IBI.'; show(); return; }
         items = got.slice().sort(function (a, b) { return named(b) - named(a) || (window.IBSCAT ? IBSCAT.exact(b, pq) - IBSCAT.exact(a, pq) : 0) || (b.muni === 'Madrid') - (a.muni === 'Madrid') || (b.province === 'Madrid') - (a.province === 'Madrid') || a._r - b._r; }).slice(0, 6)

@@ -127,6 +127,8 @@
       /* Por si el tipo de vía no es el oficial («C/ Albufera» es Avenida): la misma búsqueda sin «Calle de…» */
       var bare = street.replace(/^(calle|cl|avenida|avda\.?|av\.?|paseo|p[ºo]\.?|plaza|pza\.?|pl\.?|ronda|camino|cmno\.?|carretera|ctra\.?|glorieta|travesia|travesía|costanilla|cuesta|callejón|callejon|pasaje|urbanizacion|urbanización)\s+((de\s+(la|las|los)|del|de)\s+)?/i, '');
       r.alt = bare && bare !== street && bare.length >= 3 ? bare + ' ' + num + tail2 : '';
+      var tp = nrm(street.slice(0, street.length - bare.length).split(' ')[0]).replace(/\./g, '');
+      r.tipo = /^(calle|cl)$/.test(tp) ? 'calle' : /^(avenida|avda|av)$/.test(tp) ? 'avenida' : /^(paseo|po|pº)$/.test(tp) ? 'paseo' : /^(plaza|pza|pl)$/.test(tp) ? 'plaza' : /^(carretera|ctra)$/.test(tp) ? 'carretera' : /^(camino|cmno)$/.test(tp) ? 'camino' : tp;
       return r;
     }
     /* ¿Este inmueble es la planta/puerta (y escalera/bloque) que escribió? */
@@ -148,11 +150,17 @@
       if (!c.muni || !q || !q.n || !q.tail) return 0; var tw = ' ' + nrm(q.tail).replace(/[^a-z0-9]+/g, ' ') + ' ';
       return nrm(c.muni).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(function (w) { return w.length >= 3 && !ART[w] && tw.indexOf(' ' + w + ' ') >= 0; }).length;
     }
+    /* ¿Hace falta repetir sin el tipo de vía? Solo si no salió ningún portal con ese número ni la calle tal cual se escribió */
+    function needAlt(got, q) {
+      if (!q || !q.alt || got.some(function (c) { return exact(c, q) >= 2; })) return false;
+      var anyT = got.some(function (c) { return town(c, q) > 0; });
+      return !got.some(function (c) { return c.type === 'portal' && q.tipo && nrm(c.address).indexOf(q.tipo + ' ') === 0 && (anyT ? town(c, q) > 0 : c.muni === 'Madrid'); });
+    }
     function exact(c, q) { if (!q || !q.n) return 0; return (+c.portalNumber === q.n ? 2 : 0) + (q.x ? (nrm(c.extension) === nrm(q.x) ? 1 : 0) : (!c.extension ? 1 : 0)); }
     function qTxt(q) { if (!q) return 'esa planta y puerta'; var pl = q.pt === '0' ? 'bajo' : q.pt === 'AT' ? 'ático' : q.pt === 'EN' ? 'entreplanta' : q.pt === 'PR' ? 'principal' : /^-?\d+$/.test(q.pt) ? q.pt + 'º' : '';
       var pu = { IZ: 'izda.', DR: 'dcha.', CN: 'centro' }[q.pu] || q.pu; return [q.es ? 'esc. ' + q.es : '', [pl, pu].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'esa planta y puerta'; }
     return { core: core, sameSt: sameSt, key: key, want: want, same: same, pick: pick, pickParcel: pickParcel, dupFloors: dupFloors, note: note,
-      parseQ: parseQ, matchUnits: matchUnits, isStore: isStore, qTxt: qTxt, exact: exact, town: town, ptKey: ptKey, puKey: puKey, nrm: nrm };
+      parseQ: parseQ, matchUnits: matchUnits, isStore: isStore, qTxt: qTxt, exact: exact, town: town, needAlt: needAlt, ptKey: ptKey, puKey: puKey, nrm: nrm };
   })();
   /* ---------- Tarifas (comunes a Packs y Ficha: un solo sitio para cambiarlas) ----------
      Precios sin IVA por tramo de superficie construida (Catastro): hasta 90 · 90–150 · 150–300 · 300–500 · más de 500 m².
@@ -548,7 +556,7 @@
             msg = ''; items = (townFirst ? loc.slice(0, 2).concat(dir) : dir.concat(loc)).slice(0, 7); show();
           };
           var add = function (k) { return function (d) { left--; if (d === null) fail++; else (d || []).forEach(function (c, i) { if (!got.some(function (g) { return g.id === c.id; })) { c._r = k * 100 + i; got.push(c); } });
-            if (!left && !retried && pq.alt && !got.some(function (c) { return IBSCAT.exact(c, pq) >= 2; })) { retried = true; left = 3; fire(pq.alt, 3); }
+            if (!left && !retried && IBSCAT.needAlt(got, pq)) { retried = true; left = 3; fire(pq.alt, 3); }
             draw(); }; };
           var fire = function (qq, k0) {
             var b = 'https://www.cartociudad.es/geocoder/api/geocoder/candidatesJsonp?q=' + encodeURIComponent(qq) + '&no_process=municipio,provincia,comunidad%20autonoma,poblacion,toponimo,expendeduria,punto_recarga_electrica,ngbe,carretera';
