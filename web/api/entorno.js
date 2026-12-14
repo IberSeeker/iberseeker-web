@@ -167,7 +167,70 @@ async function osm(p, madrid) {
 }
 
 /* ── Catastro (INSPIRE): año de construcción de los edificios con viviendas en unos 130 m ── */
-async function edificios(p) {
+/* Sol y orientación (14/12): fachadas libres del edificio = lados de su contorno en el Catastro que no tocan otro edificio.
+   Se prueba 1,5 m hacia fuera de cada lado (a 1/4, 1/2 y 3/4): si cae dentro de otro edificio es medianera. Si delante
+   hay menos de 6 m libres hasta la siguiente pared, es un patio de luces y tampoco cuenta. Lo demás es fachada. Se agrupan por orientación (8 rumbos) y se devuelven en metros respecto al punto. */
+var RUMBOS = ['Norte', 'Noreste', 'Este', 'Sureste', 'Sur', 'Suroeste', 'Oeste', 'Noroeste'];
+function anillos(b) {
+  var out = [], re = /<gml:exterior>[\s\S]*?<gml:posList[^>]*>([^<]+)<\/gml:posList>/g, m;
+  while ((m = re.exec(b))) {
+    var a = m[1].trim().split(/\s+/).map(Number), r = [];
+    for (var i = 0; i + 1 < a.length; i += 2) r.push([a[i], a[i + 1]]);
+    if (r.length > 2) out.push(r);
+  }
+  return out;
+}
+function dentro(q, poly) {
+  var c = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    var a = poly[i], b = poly[j];
+    if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+function rayo(o, d, rings) { // distancia hasta la primera pared en la dirección d (máx. 60 m)
+  var best = 60;
+  rings.forEach(function (r) {
+    for (var i = 0; i + 1 < r.length; i++) {
+      var a = r[i], b = r[i + 1], ex = b[0] - a[0], ey = b[1] - a[1], den = d[0] * ey - d[1] * ex; if (Math.abs(den) < 1e-9) continue;
+      var wx = a[0] - o[0], wy = a[1] - o[1], t = (wx * ey - wy * ex) / den, u = (wx * d[1] - wy * d[0]) / den;
+      if (t > 0.05 && t < best && u >= 0 && u <= 1) best = t;
+    }
+  });
+  return best;
+}
+function areaSigno(r) { var s = 0; for (var i = 0, j = r.length - 1; i < r.length; j = i++) s += (r[j][0] * r[i][1] - r[i][0] * r[j][1]); return s / 2; }
+function fachadas(t, p, rc) {
+  var KY = 111320, KX = 111320 * Math.cos(p.y * Math.PI / 180);
+  var xy = function (q) { return [(q[1] - p.x) * KX, (q[0] - p.y) * KY]; };
+  var bs = t.split('<bu-ext2d:Building ').slice(1).map(function (b) {
+    return { id: (b.match(/gml:id="ES\.SDGC\.BU\.([^"]+)"/) || [])[1] || '', rs: anillos(b).map(function (r) {
+      r = r.map(xy); var f = r[0], l = r[r.length - 1]; if (Math.abs(f[0] - l[0]) > 0.01 || Math.abs(f[1] - l[1]) > 0.01) r.push(f); return r; }) };
+  });
+  var me = (rc && bs.filter(function (b) { return b.id === rc; })[0]) || bs.filter(function (b) { return b.rs.some(function (r) { return dentro([0, 0], r); }); })[0];
+  if (!me || !me.rs.length) return null;
+  var todos = []; bs.forEach(function (b) { if (b === me || b.rs.some(function (r) { return r.some(function (q) { return Math.hypot(q[0], q[1]) < 90; }); })) todos = todos.concat(b.rs); });
+  var g = {}, total = 0, libres = [], r1 = function (v) { return Math.round(v * 10) / 10; };
+  me.rs.forEach(function (r) {
+    var sg = areaSigno(r) > 0 ? 1 : -1;
+    for (var i = 0; i + 1 < r.length; i++) {
+      var a = r[i], b = r[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1) continue;
+      var nx = sg * dy / L, ny = -sg * dx / L, hits = 0;
+      [0.25, 0.5, 0.75].forEach(function (f) { var q = [a[0] + dx * f + nx * 1.5, a[1] + dy * f + ny * 1.5]; if (todos.some(function (o) { return dentro(q, o); })) hits++; });
+      if (hits >= 2) continue; // medianera
+      var abre = [0.25, 0.5, 0.75].map(function (f) { return rayo([a[0] + dx * f, a[1] + dy * f], [nx, ny], todos); }).sort(function (u, v) { return u - v; })[1];
+      if (abre < 6) continue; // patio de luces o pasillo estrecho: no es fachada
+      libres.push([r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1])]);
+      var az = (Math.atan2(nx, ny) * 180 / Math.PI + 360) % 360, k = Math.round(az / 45) % 8;
+      var x = g[k] = g[k] || { k: k, m: 0, sx: 0, sy: 0 }; x.m += L; x.sx += nx * L; x.sy += ny * L; total += L;
+    }
+  });
+  var lista = Object.keys(g).map(function (k) { var x = g[k]; return { dir: RUMBOS[x.k], az: Math.round((Math.atan2(x.sx, x.sy) * 180 / Math.PI + 360) % 360), m: Math.round(x.m) }; })
+    .filter(function (x) { return x.m >= Math.max(4, total * 0.12); }).sort(function (a, b) { return b.m - a.m; }).slice(0, 4);
+  return { fachadas: lista, contorno: me.rs.map(function (r) { return r.map(function (q) { return [r1(q[0]), r1(q[1])]; }); }), libres: libres };
+}
+
+async function edificios(p, rc) {
   var R = 130, dy = R / 111320, dx = R / (111320 * Math.cos(p.y * Math.PI / 180));
   var url = 'https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=wfs&version=2&request=getfeature&TYPENAMES=bu:Building&SRSname=EPSG::4326&BBOX=' + (p.y - dy) + ',' + (p.x - dx) + ',' + (p.y + dy) + ',' + (p.x + dx);
   var r = await get(url, 26000); if (!r.ok) throw new Error('Catastro ' + r.status);
@@ -178,10 +241,11 @@ async function edificios(p) {
     var dw = +((b.match(/<bu-ext2d:numberOfDwellings>(\d+)/) || [])[1] || 0);
     if (y >= 1500 && y <= now && (dw > 0 || /residential/i.test(use))) years.push(y);
   });
-  if (!years.length) return { n: 0, radio: R };
+  var sol = null; try { sol = fachadas(t, p, rc); } catch (e) { sol = null; }
+  if (!years.length) return { n: 0, radio: R, sol: sol };
   years.sort(function (a, b) { return a - b; });
   var pct = function (f) { return Math.round(100 * years.filter(f).length / years.length); };
-  return { n: years.length, radio: R, mediana: years[Math.floor(years.length / 2)], antes1980: pct(function (y) { return y < 1980; }), desde2007: pct(function (y) { return y >= 2007; }), min: years[0], max: years[years.length - 1] };
+  return { n: years.length, radio: R, mediana: years[Math.floor(years.length / 2)], antes1980: pct(function (y) { return y < 1980; }), desde2007: pct(function (y) { return y >= 2007; }), sol: sol, min: years[0], max: years[years.length - 1] };
 }
 
 function send(res, code, body, ttl) {
@@ -191,24 +255,38 @@ function send(res, code, body, ttl) {
   res.end(JSON.stringify(body));
 }
 
+/* Zona inundable (14/12): Sistema Nacional de Cartografía de Zonas Inundables (MITECO), servido por la IDEE.
+   Es un ráster con la profundidad del agua en metros; fuera de zona devuelve valores de "sin dato" (±3,4e38, 999). */
+async function inundaT(p, capa) {
+  var d = 0.0005, url = 'https://servicios.idee.es/wms-inspire/riesgos-naturales/inundaciones?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=' + capa + '&QUERY_LAYERS=' + capa
+    + '&STYLES=&SRS=EPSG:4326&BBOX=' + (p.x - d) + ',' + (p.y - d) + ',' + (p.x + d) + ',' + (p.y + d) + '&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text/plain&FEATURE_COUNT=1';
+  var r = await get(url, 8000); if (!r.ok) throw new Error(r.status);
+  var m = (await r.text()).match(/GRAY_INDEX = (\S+)/); if (!m) throw new Error('sin respuesta');
+  var v = parseFloat(m[1]); return v > 0 && v < 100 ? Math.round(v * 10) / 10 : 0;
+}
+async function inundable(p) {
+  var r = await Promise.all([inundaT(p, 'NZ.Flood.FluvialT500'), inundaT(p, 'NZ.Flood.FluvialT100')]);
+  return { t500: r[0], t100: r[1] };
+}
+
 module.exports = async function (req, res) {
   var q = req.query || {}, p = { y: Math.round(+q.lat * 1e5) / 1e5, x: Math.round(+q.lon * 1e5) / 1e5 };
   if (!(p.y > 27 && p.y < 44.5 && p.x > -18.5 && p.x < 4.6)) return send(res, 400, { error: 'Coordenadas no válidas' }, 0);
   try {
     if (q.parte === 'edificios') {
-      var e = await edificios(p).catch(function () { return null; });
+      var e = await edificios(p, /^[0-9A-Z]{14}$/.test(String(q.rc || '')) ? String(q.rc) : '').catch(function () { return null; });
       return send(res, 200, { edificios: e }, e ? 2592000 : 0);
     }
-    var r = await Promise.allSettled([zona(p), transporte(p), osm(p, q.madrid === '1'), ayto('edu'), ayto('med')]);
+    var r = await Promise.allSettled([zona(p), transporte(p), osm(p, q.madrid === '1'), ayto('edu'), ayto('med'), inundable(p)]);
     var z = val(r[0]), tr = val(r[1]), o = val(r[2]), edu = val(r[3]), med = val(r[4]);
     var madrid = !!(z && z.cmun === '28079') || (!z && q.madrid === '1');
-    var out = { punto: p, zona: z, transporte: tr, colegios: null, salud: null, super: o ? o.super : null, fuentes: {} };
+    var out = { punto: p, zona: z, transporte: tr, colegios: null, salud: null, super: o ? o.super : null, inundable: val(r[5]), fuentes: {} };
     if (madrid && edu) { var ed = aytoEdu(edu, p); out.colegios = { lista: ed.colegios, instituto: ed.institutos[0] || null, infantil: ed.infantiles[0] || null }; out.fuentes.colegios = 'ayto'; }
     else if (o && o.colegios) { out.colegios = { lista: o.colegios, instituto: null, infantil: o.infantiles[0] || null }; out.fuentes.colegios = 'osm'; }
     if (madrid && med) { out.salud = aytoMed(med, p); out.fuentes.salud = 'ayto'; }
     else if (o && o.salud) { out.salud = o.salud; out.fuentes.salud = 'osm'; }
     var completo = z && tr && o && (!madrid || (edu && med));
-    if (q.debug === '1') out.debug = ['zona', 'transporte', 'osm', 'ayto-edu', 'ayto-med'].map(function (n, i) { return n + ': ' + (r[i].status === 'fulfilled' ? (r[i].value ? 'ok' : 'vacío') : String(r[i].reason && (r[i].reason.errors ? r[i].reason.errors.map(String).join(' / ') : r[i].reason.message || r[i].reason)).slice(0, 300)); });
+    if (q.debug === '1') out.debug = ['zona', 'transporte', 'osm', 'ayto-edu', 'ayto-med', 'inundable'].map(function (n, i) { return n + ': ' + (r[i].status === 'fulfilled' ? (r[i].value ? 'ok' : 'vacío') : String(r[i].reason && (r[i].reason.errors ? r[i].reason.errors.map(String).join(' / ') : r[i].reason.message || r[i].reason)).slice(0, 300)); });
     send(res, 200, out, completo ? 604800 : 600);
   } catch (err) {
     send(res, 500, { error: 'No se pudo calcular el entorno' }, 0);

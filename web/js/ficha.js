@@ -371,7 +371,7 @@
     if (!entCache[k]) {
       var q = '/api/entorno?lat=' + c.y.toFixed(5) + '&lon=' + c.x.toFixed(5) + (String(u.del) === '28' && String(u.mun) === '900' ? '&madrid=1' : '');
       var j = function (url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
-      entCache[k] = { main: j(q).catch(function () { return null; }), ed: j(q + '&parte=edificios').then(function (d) { return d && d.edificios; }).catch(function () { return null; }) };
+      entCache[k] = { main: j(q).catch(function () { return null; }), ed: j(q + '&parte=edificios&rc=' + String(u.ref || '').slice(0, 14)).then(function (d) { return d && d.edificios; }).catch(function () { return null; }) };
     }
     return entCache[k];
   }
@@ -396,6 +396,16 @@
       ['Pisos turísticos', z.turisticas ? pctS(z.turisticas.pct) + ' de las viviendas' : '—', z.turisticasMun ? mun + ': ' + pctS(z.turisticasMun.pct) : '']
     ];
   }
+  /* Zona inundable (mapa oficial, en el punto de la parcela) y fibra (cifra oficial de España + enlace al mapa por parcela) */
+  function extraRows(d, u) {
+    var i = d && d.inundable, m = function (v) { return String(v).replace('.', ',') + ' m'; };
+    var inu = !i ? ['Zona inundable', '—', 'No disponible ahora']
+      : !i.t500 ? ['Zona inundable', 'No', 'Según el mapa oficial de zonas inundables (crecida excepcional, cada 500 años)']
+      : ['Zona inundable', 'Sí', 'En una crecida excepcional (cada 500 años) el agua llegaría a unos ' + m(i.t500) + (i.t100 ? '; también en crecidas de cada 100 años' : '')];
+    var fib = ['Fibra óptica', 'En el 96 % de los hogares', 'Dato de España (2025). Comprueba esta parcela con la referencia ' + String(u && u.ref || '').slice(0, 14),
+      '<a class="fx-e-lk" href="https://digital.gob.es/telecomunicaciones-infraestructuras-digitales/areas-interes/banda-ancha/informacion-cobertura/mapas-servicios-banda-ancha" target="_blank" rel="noopener">Mapa de fibra del Ministerio →</a>'];
+    return [inu, fib];
+  }
   function edRows(b, u) {
     return [['Año típico de construcción', String(b.mediana), 'Mediana de ' + fm(b.n) + ' edificios a unos ' + b.radio + ' m'],
       ['Anteriores a 1980', b.antes1980 + ' %', 'Solo edificios con viviendas'],
@@ -405,17 +415,120 @@
     var f = d.fuentes || {}, osm = f.colegios === 'osm' || f.salud === 'osm';
     return 'Fuentes: INE (renta 2024, censo 2026 y viviendas turísticas de mayo de 2026) · Transporte: Consorcio Regional de Transportes de Madrid · '
       + (f.colegios === 'ayto' || f.salud === 'ayto' ? 'Colegios y salud: Ayuntamiento de Madrid, datos abiertos (CC BY 4.0) · ' : '')
+      + 'Zonas inundables: Sistema Nacional de Cartografía de Zonas Inundables (MITECO), vía IDEE · Fibra: Informe de Cobertura de Banda Ancha 2025 (Ministerio para la Transformación Digital) · '
       + 'Supermercados' + (osm ? ', colegios y salud' : '') + ': © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (Nominatim) · Edificios: Dirección General del Catastro. Minutos andando aproximados (distancia en línea recta más un 25 %).';
   }
-  var dlRows = function (rows) { return '<dl class="fx-e-z">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</dd></div>'; }).join('') + '</dl>'; };
-  function entHtml(d) {
+  var dlRows = function (rows) { return '<dl class="fx-e-z">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + (r[3] || '') + '</dd></div>'; }).join('') + '</dl>'; };
+  /* Sol y orientación (14/12). Las fachadas salen del contorno del edificio en el Catastro (api/entorno, parte=edificios) y la
+     posición del sol se calcula aquí (fórmula astronómica estándar), en el navegador de quien mira: sin coste ni datos propios.
+     Es el sol teórico sobre cada fachada: no cuenta sombras de edificios de enfrente, árboles ni balcones. */
+  var SOL = (function () {
+    var D = Math.PI / 180;
+    function pos(ms, lat, lon) {
+      var n = ms / 864e5 + 2440587.5 - 2451545, L = (280.46 + .9856474 * n) % 360, g = ((357.528 + .9856003 * n) % 360) * D;
+      var lam = (L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * D, eps = (23.439 - 4e-7 * n) * D;
+      var ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)), dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+      var H = (((18.697374558 + 24.06570982441908 * n) % 24) * 15 + lon) * D - ra, la = lat * D;
+      var alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H));
+      var az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H));
+      return [((az / D) % 360 + 360) % 360, alt / D];
+    }
+    /* Un día cada 2 minutos, en hora oficial (península: +1 en invierno, +2 en verano; Canarias, una hora menos) */
+    function dia(m, d, verano, lat, lon) {
+      var y = new Date().getFullYear(), off = (verano ? 2 : 1) - (lon < -12 ? 1 : 0), pts = [];
+      for (var t = 0; t <= 1440; t += 2) { var p = pos(Date.UTC(y, m, d, 0, t) - off * 36e5, lat, lon); pts.push({ t: t, az: p[0], alt: p[1] }); }
+      var up = pts.filter(function (q) { return q.alt > -.833; });
+      return { pts: pts, sale: up.length ? up[0] : null, pone: up.length ? up[up.length - 1] : null, alto: Math.max.apply(null, pts.map(function (q) { return q.alt; })) };
+    }
+    /* Tramos con sol directo en una fachada que mira a "az": sol sobre el horizonte y por delante de la fachada */
+    function tramos(dd, az) {
+      var out = [], cur = null;
+      dd.pts.forEach(function (q) {
+        var on = q.alt > -.833 && Math.cos((q.az - az) * D) > 0;
+        if (on && !cur) cur = [q.t, q.t]; else if (on) cur[1] = q.t; else if (cur) { out.push(cur); cur = null; }
+      });
+      if (cur) out.push(cur);
+      return out.filter(function (r) { return r[1] - r[0] >= 10; });
+    }
+    return { dia: dia, tramos: tramos };
+  })();
+  var hhmm = function (t) { t = Math.round(t / 5) * 5; return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); };
+  var durS = function (m) { m = Math.round(m / 5) * 5; var h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; };
+  var DIRL = { Norte: 'norte', Noreste: 'noreste', Este: 'este', Sureste: 'sureste', Sur: 'sur', Suroeste: 'suroeste', Oeste: 'oeste', Noroeste: 'noroeste' };
+  function solDias(c) {
+    return [{ k: 'ver', n: 'Verano', f: '21 de junio', d: SOL.dia(5, 21, true, c.y, c.x), col: '#c8902e', r: 122 },
+      { k: 'equ', n: 'Primavera y otoño', f: '20 de marzo', d: SOL.dia(2, 20, false, c.y, c.x), col: '#8d9b86', r: 106 },
+      { k: 'inv', n: 'Invierno', f: '21 de diciembre', d: SOL.dia(11, 21, false, c.y, c.x), col: '#5b7c98', r: 90 }];
+  }
+  /* Sol en cada fachada, en texto (también para el PDF) */
+  function solRows(sol, c) {
+    var ds = solDias(c), inv = ds[2], ver = ds[0];
+    var txtT = function (tr) { return tr.length ? tr.map(function (r) { return hhmm(r[0]) + ' a ' + hhmm(r[1]); }).join(' y ') : 'Sin sol directo'; };
+    var tot = function (tr) { return tr.reduce(function (s, r) { return s + r[1] - r[0]; }, 0); };
+    return sol.fachadas.map(function (f) {
+      var ti = SOL.tramos(inv.d, f.az), tv = SOL.tramos(ver.d, f.az);
+      return { f: f, inv: ti, ver: tv, row: ['Fachada ' + DIRL[f.dir], 'Invierno: ' + txtT(ti) + (ti.length ? ' (' + durS(tot(ti)) + ')' : ''), 'Verano: ' + txtT(tv) + (tv.length ? ' (' + durS(tot(tv)) + ')' : '')] };
+    });
+  }
+  function solSvg(sol, ds) {
+    var cx = 200, cy = 170, pt = function (az, r) { return [cx + r * Math.sin(az * Math.PI / 180), cy - r * Math.cos(az * Math.PI / 180)]; };
+    var f1 = function (v) { return Math.round(v * 10) / 10; }, P = function (q) { return f1(q[0]) + ' ' + f1(q[1]); };
+    var all = [].concat.apply([], sol.contorno), xs = all.map(function (q) { return q[0]; }), ys = all.map(function (q) { return q[1]; });
+    var mx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, my = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
+    var ext = Math.max.apply(null, all.map(function (q) { return Math.hypot(q[0] - mx, q[1] - my); })) || 1, k = 50 / ext;
+    var B = function (x, y) { return [cx + (x - mx) * k, cy - (y - my) * k]; };
+    var o = '<svg class="fx-sol-svg" viewBox="0 0 400 340" role="img" aria-label="Recorrido del sol alrededor del edificio, visto desde arriba con el norte arriba">';
+    o += '<circle cx="' + cx + '" cy="' + cy + '" r="134" class="fx-sol-bg"/>';
+    o += '<text x="' + cx + '" y="24" class="fx-sol-c">Norte</text><text x="' + cx + '" y="327" class="fx-sol-c">Sur</text>'
+      + '<text x="368" y="166" class="fx-sol-c">Este</text><text x="368" y="181" class="fx-sol-s">sale el sol</text>'
+      + '<text x="32" y="166" class="fx-sol-c">Oeste</text><text x="32" y="181" class="fx-sol-s">se pone</text>';
+    ds.forEach(function (d) {
+      if (!d.d.sale) return;
+      var a1 = d.d.sale.az, a2 = d.d.pone.az, s = pt(a1, d.r), e = pt(a2, d.r);
+      o += '<path d="M' + P(s) + ' A' + d.r + ' ' + d.r + ' 0 ' + (a2 - a1 > 180 ? 1 : 0) + ' 1 ' + P(e) + '" class="fx-sol-arc' + (d.k === 'equ' ? ' fx-sol-dash' : '') + '" stroke="' + d.col + '"/>';
+      [(a1 + 180) / 2, 180, (180 + a2) / 2].forEach(function (a) { // flechas: el sol avanza en el sentido de las agujas del reloj
+        var q = pt(a, d.r), r = a * Math.PI / 180, tx = Math.cos(r), ty = Math.sin(r), nx = -ty, ny = tx;
+        o += '<path d="M' + P([q[0] + tx * 6, q[1] + ty * 6]) + ' L' + P([q[0] - tx * 3 + nx * 4.5, q[1] - ty * 3 + ny * 4.5]) + ' L' + P([q[0] - tx * 3 - nx * 4.5, q[1] - ty * 3 - ny * 4.5]) + 'Z" fill="' + d.col + '"/>';
+      });
+      for (var ri = 0; ri < 8; ri++) { var ra = ri * Math.PI / 4; o += '<path d="M' + P([s[0] + Math.cos(ra) * 9, s[1] + Math.sin(ra) * 9]) + ' L' + P([s[0] + Math.cos(ra) * 12.5, s[1] + Math.sin(ra) * 12.5]) + '" stroke="' + d.col + '" stroke-width="1.6" stroke-linecap="round"/>'; }
+      o += '<circle cx="' + f1(s[0]) + '" cy="' + f1(s[1]) + '" r="6.5" fill="' + d.col + '" class="fx-sol-sun"/><circle cx="' + f1(e[0]) + '" cy="' + f1(e[1]) + '" r="5" fill="#fff" stroke="' + d.col + '" stroke-width="2"/>';
+    });
+    sol.contorno.forEach(function (r) { o += '<path d="M' + r.map(function (q) { return P(B(q[0], q[1])); }).join(' L') + 'Z" class="fx-sol-b"/>'; });
+    (sol.libres || []).forEach(function (l) { var a = B(l[0], l[1]), b = B(l[2], l[3]); o += '<path d="M' + P(a) + ' L' + P(b) + '" class="fx-sol-f"/>'; });
+    sol.fachadas.forEach(function (f) { var q = pt(f.az, 70); o += '<text x="' + f1(q[0]) + '" y="' + f1(q[1] + 4) + '" class="fx-sol-l">' + esc(f.dir) + '</text>'; });
+    return o + '</svg>';
+  }
+  function solBars(tr, day) {
+    var x = function (t) { return Math.max(0, Math.min(100, (t - 300) / 1080 * 100)); }, seg = function (a, b, cl) { return '<i class="' + cl + '" style="left:' + f2(x(a)) + '%;width:' + f2(x(b) - x(a)) + '%"></i>'; };
+    var f2 = function (v) { return Math.round(v * 10) / 10; };
+    return '<span class="fx-sol-bar">' + (day.sale ? seg(day.sale.t, day.pone.t, 'd') : '') + tr.map(function (r) { return seg(r[0], r[1], 's'); }).join('') + '</span>';
+  }
+  function solHtml(sol, c, u) {
+    var ds = solDias(c), rows = solRows(sol, c), multi = sol.fachadas.length > 1;
+    var o = '<h4 class="fx-e-h">Sol y orientación</h4><div class="fx-sol">';
+    o += '<p class="fx-sol-lead">El sol sale por el <b>este</b> (derecha), pasa por el <b>sur</b> (abajo) y se pone por el <b>oeste</b> (izquierda). '
+      + 'En verano hace un recorrido más largo y más alto; en invierno, más corto y bajo. En verde, ' + (multi ? 'las fachadas del edificio que dan al exterior.' : 'la fachada del edificio que da al exterior.') + '</p>';
+    o += '<div class="fx-sol-g"><figure class="fx-sol-fig">' + solSvg(sol, ds) + '<figcaption>' + ds.map(function (d) {
+      return '<span><i style="background:' + d.col + '"></i><b>' + d.n + '</b> (' + d.f + ')' + (d.d.sale ? ': sale a las ' + hhmm(d.d.sale.t) + ' y se pone a las ' + hhmm(d.d.pone.t) : '') + '</span>'; }).join('') + '</figcaption></figure>';
+    o += '<div class="fx-sol-list"><p class="fx-sol-q">¿Cuándo le da el sol a cada fachada?</p>' + rows.map(function (r) {
+      return '<div class="fx-sol-row"><h5>' + r.row[0] + '</h5>'
+        + '<div class="fx-sol-line"><span class="fx-sol-k">Invierno</span><span class="fx-sol-t">' + esc(r.row[1].replace(/^Invierno: /, '')) + '</span>' + solBars(r.inv, ds[2].d) + '</div>'
+        + '<div class="fx-sol-line"><span class="fx-sol-k">Verano</span><span class="fx-sol-t">' + esc(r.row[2].replace(/^Verano: /, '')) + '</span>' + solBars(r.ver, ds[0].d) + '</div></div>';
+    }).join('') + '<div class="fx-sol-ticks"><b style="left:16.7%">8 h</b><b style="left:38.9%">12 h</b><b style="left:61.1%">16 h</b><b style="left:83.3%">20 h</b></div>'
+      + '<p class="fx-sol-key"><span><i class="s"></i> Sol directo en la fachada</span><span><i class="d"></i> De día, sin sol directo</span></p></div></div>';
+    o += '<p class="fx-sol-note">' + (u && !u.bldg && !u.multi ? 'Tu vivienda puede dar a una o a varias de estas fachadas, o solo a un patio. ' : 'Cada vivienda da a una o a varias de estas fachadas, o solo a un patio. ')
+      + 'Es el sol teórico, calculado con la forma del edificio en el Catastro: no tiene en cuenta la sombra de los edificios de enfrente, los árboles ni los balcones. Los patios de luces no aparecen. Horas oficiales aproximadas.</p></div>';
+    return o;
+  }
+  function entHtml(d, u) {
     return '<p class="fx-ent-intro">Lo que hay cerca y cómo es la zona, con datos oficiales.</p><div class="fx-e-grid">'
       + entRows(d).map(function (c) {
         return '<div class="fx-e-card"><h4>' + c[0] + '</h4>' + (c[1] === null ? '<p class="fx-e-na">No disponible ahora</p>' : c[1].length ? '<ul>' + c[1].map(function (r) {
           return '<li><span class="fx-e-n">' + esc(r[0]) + (r[1] ? '<small>' + esc(r[1]) + '</small>' : '') + '</span><b>' + r[2] + ' min</b></li>'; }).join('') + '</ul>' : '<p class="fx-e-na">' + c[2] + '</p>') + '</div>';
       }).join('') + '</div>'
-      + '<h4 class="fx-e-h">La zona</h4>' + (d.zona ? dlRows(zonaRows(d.zona)) : '<p class="fx-e-na">No disponible ahora</p>')
+      + '<h4 class="fx-e-h">La zona</h4>' + dlRows((d.zona ? zonaRows(d.zona) : []).concat(extraRows(d, u)))
       + '<h4 class="fx-e-h">Los edificios de alrededor</h4><div id="fx-ent-b"><p class="fx-ent-load">Calculando con el Catastro… tarda unos segundos.</p></div>'
+      + '<div id="fx-sol" hidden></div>'
       + '<p class="fx-e-src">' + entSrc(d) + '</p>';
   }
   function loadEntorno(u, c, my) {
@@ -425,10 +538,12 @@
     e.main.then(function (d) {
       var s = $('#fx-ent', box); if (my !== mapSeq || !s) return;
       if (!d) { s.innerHTML = '<h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Ahora mismo no podemos consultar los datos del entorno. Vuelve a intentarlo en unos minutos.</p>'; return; }
-      s.innerHTML = '<h3 class="fx-sec">El entorno</h3>' + entHtml(d);
+      s.innerHTML = '<h3 class="fx-sec">El entorno</h3>' + entHtml(d, u);
       e.ed.then(function (b) {
         var t = $('#fx-ent-b', box); if (my !== mapSeq || !t) return;
         t.innerHTML = !b ? '<p class="fx-e-na">No disponible ahora</p>' : !b.n ? '<p class="fx-e-na">El Catastro no tiene edificios con viviendas a unos ' + b.radio + ' m.</p>' : dlRows(edRows(b, u));
+        var so = $('#fx-sol', box), h = b && b.sol && b.sol.fachadas && b.sol.fachadas.length ? solHtml(b.sol, c, u) : '';
+        if (so) { so.innerHTML = h; so.hidden = !h; }
       });
     });
   }
@@ -577,8 +692,10 @@
         });
         y = lowS - 12;
       };
-      if (ent.zona) stat('La zona', zonaRows(ent.zona), 2);
+      stat('La zona', (ent.zona ? zonaRows(ent.zona) : []).concat(extraRows(ent, u)), 2);
       if (edi && edi.n) stat('Los edificios de alrededor', edRows(edi, u), 3);
+      var cc = coordCache[String(u.ref || '').slice(0, 14)];
+      if (edi && edi.sol && edi.sol.fachadas && edi.sol.fachadas.length && cc) stat('Sol en las fachadas (teórico, sin sombras de edificios vecinos)', solRows(edi.sol, cc).map(function (r) { return r.row; }), 2);
       var src = entSrc(ent).replace(/<[^>]+>/g, '');
       var sl = wrap(src, H, 6.5, CW).slice(0, 4); sl.forEach(function (l, i) { txt(l, M, M + 22 + (sl.length - 1 - i) * 8.5, H, 6.5, C.muted); });
       txt('Datos públicos, sin validez legal · IberSeeker Visual · Fotografía, vídeo y dron inmobiliario en Madrid', M, M, H, 6.5, C.muted, CW);
