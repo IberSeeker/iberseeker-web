@@ -369,7 +369,7 @@
         var c = st.cat;
         catMsg('<span class="ti-ok">Según el Catastro: <b>' + fm(c.sfc) + ' m² construidos</b> · ' + c.uso + (c.lbl !== 'Inmueble' ? ' · ' + c.lbl : '') + '</span>'
           + (c.cadr ? '<small class="ti-cadr">En el Catastro figura como ' + c.cadr + '</small>' : '')
-          + '<small>Ref. catastral ' + c.ref + ' · <span id="cat-tramo">' + tramoTxt() + '</span></small>'
+          + '<small>Ref. catastral ' + c.ref + '</small><small id="cat-tramo" class="cat-tramo">' + tramoTxt() + '</small>'
           + (c.res && !c.part ? '<span class="ti-tipo">Tipo <button type="button" class="chip" data-ctipo="piso" aria-pressed="' + (st.tipo === 'piso') + '">Piso</button><button type="button" class="chip" data-ctipo="casa" aria-pressed="' + (st.tipo === 'casa') + '">Casa o chalé</button></span>' + (st.tipo === 'casa' ? '<small>En casas y chalés, el certificado energético tiene otra tarifa.</small>' : '') : '')
           + '<button type="button" class="cat-xbtn" aria-expanded="' + st.xOpen + '" aria-controls="cat-xbox">¿Tiene metros que no salen en el Catastro?</button>'
           + '<span class="cat-xbox" id="cat-xbox"' + (st.xOpen ? '' : ' hidden') + '><small>Sótano, altillo o ampliación. Aproximado vale.</small>'
