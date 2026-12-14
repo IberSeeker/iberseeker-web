@@ -232,6 +232,7 @@
       + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
       + '<div class="fx-act"><button type="button" class="btn line" data-fx="share">Compartir</button></div>'
       + '<div class="fx-offer fx-offer-b"><div class="fx-offer-t"><small>¿Vendes un piso en este edificio?</small><b>Que lo recorran antes de visitarlo</b><span>Fotos HDR, vídeo, tour virtual 3D y plano con medidas. Elige tu piso y te damos el precio cerrado.</span></div><button type="button" class="btn gold" data-fx="pick">Elegir mi piso</button></div>'
+      + '<details class="fx-src" id="fx-src" hidden><summary>Fuentes de los datos</summary><p></p></details>'
       + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Generado en iberseeker.com/ficha</p>';
     box.hidden = false; say('');
     loadMap(cur);
@@ -306,6 +307,7 @@
       + '<div class="fx-row"><span class="fx-price">' + (u.multi ? 'Para un piso de este edificio o el edificio completo: <b>consúltanos</b>' : 'Para este inmueble, desde <b>' + certFrom(u) + ' €</b> + IVA') + '</span>'
       + '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/34634323162?text=' + encodeURIComponent(certText(u, part)) + '">Pedirlo por WhatsApp</a></div>'
       + '<small class="fx-note">' + (u.multi ? '' : '«Desde» porque fuera de la M-40 se suma el desplazamiento del técnico. ') + 'También va incluido en los packs Integral y Élite.</small></section>'
+      + '<details class="fx-src" id="fx-src" hidden><summary>Fuentes de los datos</summary><p></p></details>'
       + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Ficha generada en iberseeker.com' + refUrl(u, part) + '</p>';
     box.hidden = false;
     loadMap(u);
@@ -369,9 +371,9 @@
   function entFetch(c, u) {
     var k = c.y.toFixed(5) + ',' + c.x.toFixed(5);
     if (!entCache[k]) {
-      var q = '/api/entorno?lat=' + c.y.toFixed(5) + '&lon=' + c.x.toFixed(5) + (String(u.del) === '28' && String(u.mun) === '900' ? '&madrid=1' : '');
+      var q = '/api/entorno?lat=' + c.y.toFixed(5) + '&lon=' + c.x.toFixed(5) + (String(u.del) === '28' && String(u.mun) === '900' ? '&madrid=1' : '') + '&rc=' + String(u.ref || '').slice(0, 14);
       var j = function (url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
-      entCache[k] = { main: j(q).catch(function () { return null; }), ed: j(q + '&parte=edificios&rc=' + String(u.ref || '').slice(0, 14)).then(function (d) { return d && d.edificios; }).catch(function () { return null; }) };
+      entCache[k] = { main: j(q).catch(function () { return null; }), ed: j(q + '&parte=edificios').then(function (d) { return d && d.edificios; }).catch(function () { return null; }) };
     }
     return entCache[k];
   }
@@ -402,8 +404,10 @@
     var inu = !i ? ['Zona inundable', '—', 'No disponible ahora']
       : !i.t500 ? ['Zona inundable', 'No', 'Según el mapa oficial de zonas inundables (crecida excepcional, cada 500 años)']
       : ['Zona inundable', 'Sí', 'En una crecida excepcional (cada 500 años) el agua llegaría a unos ' + m(i.t500) + (i.t100 ? '; también en crecidas de cada 100 años' : '')];
-    var fib = ['Fibra óptica', 'En el 96 % de los hogares', 'Dato de España (2025). Comprueba esta parcela con la referencia ' + String(u && u.ref || '').slice(0, 14),
-      '<a class="fx-e-lk" href="https://digital.gob.es/telecomunicaciones-infraestructuras-digitales/areas-interes/banda-ancha/informacion-cobertura/mapas-servicios-banda-ancha" target="_blank" rel="noopener">Mapa de fibra del Ministerio →</a>'];
+    var f = d && d.fibra, gb = function (v) { return v >= 1000 ? String(Math.round(v / 100) / 10).replace('.', ',') + ' Gbps' : v + ' Mbps'; };
+    var fib = !f ? ['Fibra óptica', '—', 'No disponible ahora']
+      : f.si ? ['Fibra óptica', 'Sí' + (f.mbps ? ', hasta ' + gb(f.mbps) : ''), (f.companias === 1 ? 'Una compañía la ofrece' : f.companias + ' compañías la ofrecen') + ' en este edificio']
+      : ['Fibra óptica', 'No', f.otra ? 'Hay internet por cable o por radio, pero no fibra' : 'No consta fibra en esta parcela'];
     return [inu, fib];
   }
   function edRows(b, u) {
@@ -415,7 +419,7 @@
     var f = d.fuentes || {}, osm = f.colegios === 'osm' || f.salud === 'osm';
     return 'Fuentes: INE (renta 2024, censo 2026 y viviendas turísticas de mayo de 2026) · Transporte: Consorcio Regional de Transportes de Madrid · '
       + (f.colegios === 'ayto' || f.salud === 'ayto' ? 'Colegios y salud: Ayuntamiento de Madrid, datos abiertos (CC BY 4.0) · ' : '')
-      + 'Zonas inundables: Sistema Nacional de Cartografía de Zonas Inundables (MITECO), vía IDEE · Fibra: Informe de Cobertura de Banda Ancha 2025 (Ministerio para la Transformación Digital) · '
+      + 'Zonas inundables: Sistema Nacional de Cartografía de Zonas Inundables (MITECO), vía IDEE · Fibra: Mapa de Servicios de Banda Ancha Fija 2024 (Ministerio para la Transformación Digital) · Sol: cálculo propio con la forma del edificio en el Catastro · '
       + 'Supermercados' + (osm ? ', colegios y salud' : '') + ': © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (Nominatim) · Edificios: Dirección General del Catastro. Minutos andando aproximados (distancia en línea recta más un 25 %).';
   }
   var dlRows = function (rows) { return '<dl class="fx-e-z">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + (r[3] || '') + '</dd></div>'; }).join('') + '</dl>'; };
@@ -454,6 +458,9 @@
   })();
   var hhmm = function (t) { t = Math.round(t / 5) * 5; return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); };
   var durS = function (m) { m = Math.round(m / 5) * 5; var h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; };
+  var ORIM = { Norte: 'casi sin sol directo (solo a primera y última hora en verano); la más fresca.', Noreste: 'sol solo a primera hora de la mañana.',
+    Este: 'sol por la mañana.', Sureste: 'sol desde que sale hasta media tarde.', Sur: 'sol casi todo el día en invierno y menos en verano, cuando el sol va alto; la más valorada.',
+    Suroeste: 'sol desde mediodía hasta que se pone.', Oeste: 'sol por la tarde; más calurosa en verano.', Noroeste: 'sol solo al final de la tarde, sobre todo en verano.' };
   var DIRL = { Norte: 'norte', Noreste: 'noreste', Este: 'este', Sureste: 'sureste', Sur: 'sur', Suroeste: 'suroeste', Oeste: 'oeste', Noroeste: 'noroeste' };
   function solDias(c) {
     return [{ k: 'ver', n: 'Verano', f: '21 de junio', d: SOL.dia(5, 21, true, c.y, c.x), col: '#c8902e', r: 122 },
@@ -504,8 +511,13 @@
     return '<span class="fx-sol-bar">' + (day.sale ? seg(day.sale.t, day.pone.t, 'd') : '') + tr.map(function (r) { return seg(r[0], r[1], 's'); }).join('') + '</span>';
   }
   function solHtml(sol, c, u) {
+    sol = { fachadas: sol.fachadas.slice().sort(function (a, b) { return a.az - b.az; }), contorno: sol.contorno, libres: sol.libres }; // norte → este → sur → oeste
     var ds = solDias(c), rows = solRows(sol, c), multi = sol.fachadas.length > 1;
-    var o = '<h4 class="fx-e-h">Sol y orientación</h4><div class="fx-sol">';
+    var ori = sol.fachadas.map(function (f) { return DIRL[f.dir]; }), oriT = ori.length > 1 ? ori.slice(0, -1).join(', ') + ' y ' + ori[ori.length - 1] : ori[0];
+    var o = '<h4 class="fx-e-h">Sol y orientación</h4><div class="fx-sol">'
+      + '<div class="fx-sol-or"><span class="fx-sol-or-k">Orientación del edificio</span><b class="fx-sol-or-v">' + esc(oriT.charAt(0).toUpperCase() + oriT.slice(1)) + '</b>'
+      + '<ul>' + sol.fachadas.map(function (f) { return '<li><b>' + esc(f.dir) + ':</b> ' + ORIM[f.dir] + '</li>'; }).join('') + '</ul>'
+      + '<p>La orientación es hacia dónde miran las ventanas que dan al exterior (a la calle o al patio de manzana).</p></div>';
     o += '<p class="fx-sol-lead">El sol sale por el <b>este</b> (derecha), pasa por el <b>sur</b> (abajo) y se pone por el <b>oeste</b> (izquierda). '
       + 'En verano hace un recorrido más largo y más alto; en invierno, más corto y bajo. En verde, ' + (multi ? 'las fachadas del edificio que dan al exterior.' : 'la fachada del edificio que da al exterior.') + '</p>';
     o += '<div class="fx-sol-g"><figure class="fx-sol-fig">' + solSvg(sol, ds) + '<figcaption>' + ds.map(function (d) {
@@ -529,7 +541,7 @@
       + '<h4 class="fx-e-h">La zona</h4>' + dlRows((d.zona ? zonaRows(d.zona) : []).concat(extraRows(d, u)))
       + '<h4 class="fx-e-h">Los edificios de alrededor</h4><div id="fx-ent-b"><p class="fx-ent-load">Calculando con el Catastro… tarda unos segundos.</p></div>'
       + '<div id="fx-sol" hidden></div>'
-      + '<p class="fx-e-src">' + entSrc(d) + '</p>';
+;
   }
   function loadEntorno(u, c, my) {
     var sec = $('#fx-ent', box); curEnt = null; if (!sec) return;
@@ -539,6 +551,7 @@
       var s = $('#fx-ent', box); if (my !== mapSeq || !s) return;
       if (!d) { s.innerHTML = '<h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Ahora mismo no podemos consultar los datos del entorno. Vuelve a intentarlo en unos minutos.</p>'; return; }
       s.innerHTML = '<h3 class="fx-sec">El entorno</h3>' + entHtml(d, u);
+      var fs = $('#fx-src', box); if (fs) { $('p', fs).innerHTML = entSrc(d); fs.hidden = false; }
       e.ed.then(function (b) {
         var t = $('#fx-ent-b', box); if (my !== mapSeq || !t) return;
         t.innerHTML = !b ? '<p class="fx-e-na">No disponible ahora</p>' : !b.n ? '<p class="fx-e-na">El Catastro no tiene edificios con viviendas a unos ' + b.radio + ' m.</p>' : dlRows(edRows(b, u));
@@ -695,7 +708,7 @@
       stat('La zona', (ent.zona ? zonaRows(ent.zona) : []).concat(extraRows(ent, u)), 2);
       if (edi && edi.n) stat('Los edificios de alrededor', edRows(edi, u), 3);
       var cc = coordCache[String(u.ref || '').slice(0, 14)];
-      if (edi && edi.sol && edi.sol.fachadas && edi.sol.fachadas.length && cc) stat('Sol en las fachadas (teórico, sin sombras de edificios vecinos)', solRows(edi.sol, cc).map(function (r) { return r.row; }), 2);
+      if (edi && edi.sol && edi.sol.fachadas && edi.sol.fachadas.length && cc) stat('Orientación: ' + edi.sol.fachadas.slice().sort(function (a, b) { return a.az - b.az; }).map(function (f) { return DIRL[f.dir]; }).join(', ') + ' · sol en cada fachada (teórico, sin sombras de edificios vecinos)', solRows(edi.sol, cc).map(function (r) { return r.row; }), 2);
       var src = entSrc(ent).replace(/<[^>]+>/g, '');
       var sl = wrap(src, H, 6.5, CW).slice(0, 4); sl.forEach(function (l, i) { txt(l, M, M + 22 + (sl.length - 1 - i) * 8.5, H, 6.5, C.muted); });
       txt('Datos públicos, sin validez legal · IberSeeker Visual · Fotografía, vídeo y dron inmobiliario en Madrid', M, M, H, 6.5, C.muted, CW);

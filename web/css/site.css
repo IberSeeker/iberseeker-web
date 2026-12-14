@@ -851,6 +851,17 @@ main { padding-top: 0; }
 .fx-e-lk { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--green); text-decoration: none; }
 .fx-e-lk:hover { text-decoration: underline; }
 /* Sol y orientación (14/12) */
+.fx-sol-or { display: grid; gap: 6px; margin-top: 10px; padding: 18px 20px; border-radius: 14px; background: var(--green); color: var(--ivory); }
+.fx-sol-or-k { font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-soft); }
+.fx-sol-or-v { font-family: var(--display); font-weight: 400; font-size: clamp(30px, 4.6vw, 44px); line-height: 1.05; }
+.fx-sol-or ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 14.5px; }
+.fx-sol-or ul b { color: var(--gold-soft); font-weight: 600; }
+.fx-sol-or p { margin: 4px 0 0; font-size: 12.5px; color: rgba(250, 248, 243, .75); }
+.fx-src { margin-top: 26px; font-size: 12px; color: var(--muted); }
+.fx-src summary { cursor: pointer; width: max-content; max-width: 100%; }
+.fx-src p { margin: 8px 0 0; line-height: 1.5; }
+.fx-src a { color: inherit; }
+@media print { .fx-src { display: none; } }
 .fx-sol { display: grid; gap: 14px; }
 .fx-sol-lead { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--ink); max-width: 72ch; }
 .fx-sol-g { display: grid; gap: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }

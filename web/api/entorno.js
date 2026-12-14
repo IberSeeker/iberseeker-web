@@ -269,6 +269,22 @@ async function inundable(p) {
   return { t500: r[0], t100: r[1] };
 }
 
+/* Fibra (14/12): Mapa de Servicios de Banda Ancha Fija del Ministerio para la Transformación Digital (datos de 2024),
+   por referencia catastral de la parcela. "Cobertura" = operador;tecnología;Mbps;tipo;… separados por # */
+async function fibra(rc) {
+  var url = 'https://services-eu1.arcgis.com/3LqdsBPalJaUFvo1/arcgis/rest/services/CobBAFija_2024_vista/FeatureServer/17/query?f=json&returnGeometry=false&outFields=Cobertura&where='
+    + encodeURIComponent("REFCAT='" + rc + "'");
+  var d = await json(url, 8000); if (!d || d.error) throw new Error('fibra');
+  var ops = {}, mb = 0, otra = false;
+  (d.features || []).forEach(function (f) {
+    String(f.attributes && f.attributes.Cobertura || '').split('#').forEach(function (e) {
+      var x = e.split(';'); if (x[1] === 'FTTH') { ops[x[0]] = 1; mb = Math.max(mb, +x[2] || 0); } else if (x[1]) otra = true;
+    });
+  });
+  var n = Object.keys(ops).length;
+  return { si: n > 0, companias: n, mbps: mb, otra: otra };
+}
+
 module.exports = async function (req, res) {
   var q = req.query || {}, p = { y: Math.round(+q.lat * 1e5) / 1e5, x: Math.round(+q.lon * 1e5) / 1e5 };
   if (!(p.y > 27 && p.y < 44.5 && p.x > -18.5 && p.x < 4.6)) return send(res, 400, { error: 'Coordenadas no válidas' }, 0);
@@ -277,16 +293,17 @@ module.exports = async function (req, res) {
       var e = await edificios(p, /^[0-9A-Z]{14}$/.test(String(q.rc || '')) ? String(q.rc) : '').catch(function () { return null; });
       return send(res, 200, { edificios: e }, e ? 2592000 : 0);
     }
-    var r = await Promise.allSettled([zona(p), transporte(p), osm(p, q.madrid === '1'), ayto('edu'), ayto('med'), inundable(p)]);
+    var rc = /^[0-9A-Z]{14}$/.test(String(q.rc || '')) ? String(q.rc) : '';
+    var r = await Promise.allSettled([zona(p), transporte(p), osm(p, q.madrid === '1'), ayto('edu'), ayto('med'), inundable(p), rc ? fibra(rc) : Promise.resolve(null)]);
     var z = val(r[0]), tr = val(r[1]), o = val(r[2]), edu = val(r[3]), med = val(r[4]);
     var madrid = !!(z && z.cmun === '28079') || (!z && q.madrid === '1');
-    var out = { punto: p, zona: z, transporte: tr, colegios: null, salud: null, super: o ? o.super : null, inundable: val(r[5]), fuentes: {} };
+    var out = { punto: p, zona: z, transporte: tr, colegios: null, salud: null, super: o ? o.super : null, inundable: val(r[5]), fibra: val(r[6]), fuentes: {} };
     if (madrid && edu) { var ed = aytoEdu(edu, p); out.colegios = { lista: ed.colegios, instituto: ed.institutos[0] || null, infantil: ed.infantiles[0] || null }; out.fuentes.colegios = 'ayto'; }
     else if (o && o.colegios) { out.colegios = { lista: o.colegios, instituto: null, infantil: o.infantiles[0] || null }; out.fuentes.colegios = 'osm'; }
     if (madrid && med) { out.salud = aytoMed(med, p); out.fuentes.salud = 'ayto'; }
     else if (o && o.salud) { out.salud = o.salud; out.fuentes.salud = 'osm'; }
     var completo = z && tr && o && (!madrid || (edu && med));
-    if (q.debug === '1') out.debug = ['zona', 'transporte', 'osm', 'ayto-edu', 'ayto-med', 'inundable'].map(function (n, i) { return n + ': ' + (r[i].status === 'fulfilled' ? (r[i].value ? 'ok' : 'vacío') : String(r[i].reason && (r[i].reason.errors ? r[i].reason.errors.map(String).join(' / ') : r[i].reason.message || r[i].reason)).slice(0, 300)); });
+    if (q.debug === '1') out.debug = ['zona', 'transporte', 'osm', 'ayto-edu', 'ayto-med', 'inundable', 'fibra'].map(function (n, i) { return n + ': ' + (r[i].status === 'fulfilled' ? (r[i].value ? 'ok' : 'vacío') : String(r[i].reason && (r[i].reason.errors ? r[i].reason.errors.map(String).join(' / ') : r[i].reason.message || r[i].reason)).slice(0, 300)); });
     send(res, 200, out, completo ? 604800 : 600);
   } catch (err) {
     send(res, 500, { error: 'No se pudo calcular el entorno' }, 0);
