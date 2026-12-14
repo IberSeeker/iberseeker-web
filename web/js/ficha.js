@@ -95,7 +95,7 @@
         left--; (d || []).forEach(function (c, i) { if (!got.some(function (g) { return g.id === c.id; })) { c._r = k * 100 + i; got.push(c); } });
         if (my !== sseq) return;
         if (!got.length) { smsg = left ? 'Buscando direcciones…' : 'No encontramos esa dirección. Prueba solo con la calle y el número, o con la referencia catastral del recibo del IBI.'; show(); return; }
-        items = got.slice().sort(function (a, b) { return named(b) - named(a) || (b.muni === 'Madrid') - (a.muni === 'Madrid') || (b.province === 'Madrid') - (a.province === 'Madrid') || a._r - b._r; }).slice(0, 6)
+        items = got.slice().sort(function (a, b) { return named(b) - named(a) || (window.IBSCAT ? IBSCAT.exact(b, pq) - IBSCAT.exact(a, pq) : 0) || (b.muni === 'Madrid') - (a.muni === 'Madrid') || (b.province === 'Madrid') - (a.province === 'Madrid') || a._r - b._r; }).slice(0, 6)
           .map(function (c) { return { t: tc(c.address), s: (c.postalCode ? c.postalCode + ' · ' : '') + (c.province && c.province !== 'Madrid' ? c.province + ' · ' : '') + (c.type === 'portal' ? 'Dirección' : 'Calle'), type: c.type, lat: c.lat, lng: c.lng, rc: c.refCatastral, pn: c.portalNumber, ext: c.extension || '' }; });
         smsg = ''; show();
       }; };

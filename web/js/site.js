@@ -79,8 +79,8 @@
     function puKey(v) {
       v = nrm(v).replace(/[.\s]/g, ''); if (!v) return '';
       if (/^\d+$/.test(v)) return String(+v);
-      if (/^iz/.test(v)) return 'IZ'; if (/^(dr|dch|der|de$)/.test(v)) return 'DR'; if (/^(cn|ct|ce|ctro)/.test(v)) return 'CN';
-      if (/^int/.test(v)) return 'INT'; if (/^ext/.test(v)) return 'EXT';
+      if (/^(iz|izq|izqda|izda|izquierda)$/.test(v)) return 'IZ'; if (/^(dr|dch|dcha|der|derecha|de)$/.test(v)) return 'DR'; if (/^(cn|ct|ce|ctr|ctro|centro)$/.test(v)) return 'CN';
+      if (/^(int|interior)$/.test(v)) return 'INT'; if (/^(ext|exterior)$/.test(v)) return 'EXT';
       return v.toUpperCase();
     }
     function ptKey(v) {
@@ -104,7 +104,7 @@
       var street = t.slice(0, at).replace(/[,;]+\s*$/, '').replace(/\b(n|nº|no|num|numero|número)\.?\s*$/i, '').trim();
       var num = +m[0], rest = t.slice(at + m[0].length).normalize('NFD').replace(/[\u0300-\u036f]/g, '');   /* sin tildes: «ático», «sótano» */
       /* Pegados: «Bj2», «bajoizda» → «Bj 2», «bajo izda» */
-      rest = rest.replace(/([A-Za-z])(\d)/g, '$1 $2').replace(/\b(bajo|bj|entreplanta|entresuelo|atico|principal)(izquierda|izqda|izda|izq|derecha|dcha|dch|der|centro|ctro|[a-z])\b/gi, '$1 $2');
+      rest = rest.replace(/\b(bajo|bjo|bj|entreplanta|entresuelo|atico|principal|piso|planta|pl)(\d)/gi, '$1 $2').replace(/\b(bajo|bj|entreplanta|entresuelo|atico|principal)(izquierda|izqda|izda|izq|derecha|dcha|dch|der|centro|ctro|[a-z])\b/gi, '$1 $2');
       var lx = rest.match(/^\s*-?\s*(bis|[A-Za-z])(?![A-Za-zÀ-ÿ0-9º])/i);
       if (lx) { r.x = lx[1].toUpperCase(); rest = rest.slice(lx[0].length); }
       var take = function (rx) { var k = rest.match(rx); if (k) { rest = rest.replace(k[0], ' '); return k[1]; } return ''; };
@@ -112,15 +112,17 @@
       if (por) { if (/^[A-Za-z]$/.test(por) && !r.x) r.x = por.toUpperCase(); else if (!/^[A-Za-z]$/.test(por)) r.es = por; }
       r.es = take(/\besc(?:alera|\.)?\s*(?:n?º?\.?\s*)?([A-Za-z0-9]{1,3})\b/i) || r.es;
       r.bq = take(/\b(?:bloque|blq?\.?)\s*(?:n?º?\.?\s*)?([A-Za-z0-9]{1,3})\b/i);
-      var DOOR = '(izq(?:uierda|da)?\\.?|izqda\\.?|izda\\.?|dcha\\.?|derecha|der\\.?|dch\\.?|centro|ctro\\.?|interior|int\\.?|exterior|ext\\.?|\\d{1,2}[A-Za-z](?![A-Za-z])|[A-Za-z]{1,2}(?![A-Za-zÀ-ÿ])|\\d{1,2}(?!\\d))';
+      var DOOR = '(izq(?:uierda|da)?\\.?|izqda\\.?|izda\\.?|dcha\\.?|derecha|der\\.?|dch\\.?|centro|ctro\\.?|interior|int\\.?|exterior|ext\\.?|\\d{1,2}[A-Za-z](?![A-Za-z])|[A-Za-z]{1,2}\\d{1,2}(?![A-Za-z0-9])|[A-Za-z]{1,3}(?![A-Za-zÀ-ÿ0-9])|\\d{1,2}(?!\\d))';
       var sp = rest.match(new RegExp('\\b(bajos?|bjo?|[áa]tico|at|entresuelo|entlo|entreplanta|principal|ppal|semis[óo]tano|s[óo]tano)\\b\\.?\\s*[-,·]?\\s*(?:(?:puerta|pta|pt)\\.?\\s*)?' + DOOR + '?', 'i'));
       var nf = rest.match(new RegExp('(?:\\b(?:piso|planta|pl)\\.?\\s*)?\\b(\\d{1,2})\\s*º?\\s*(?:piso|planta)?\\s*[-,·/]?\\s*(?:(?:puerta|pta|pt)\\.?\\s*)?' + DOOR + '?', 'i'));
       if (sp && (!nf || sp.index <= nf.index)) { r.pt = ptKey(sp[1]); r.pu = sp[2] ? puKey(sp[2]) : ''; rest = rest.replace(sp[0], ' '); }
       else if (nf) { r.pt = ptKey(nf[1]); r.pu = nf[2] ? puKey(nf[2]) : ''; rest = rest.replace(nf[0], ' '); }
       else { var dp = rest.match(new RegExp('\\b(?:puerta|pta)\\.?\\s*' + DOOR, 'i')); if (dp) { r.pu = puKey(dp[1]); rest = rest.replace(dp[0], ' '); } }
-      if (r.pu && !/^(\d+|\d{1,2}[A-Z]|[A-Z]{1,2}|IZ|DR|CN|INT|EXT)$/.test(r.pu)) r.pu = '';
+      if (r.pu && !/^(\d+|\d{1,2}[A-Z]|[A-Z]{1,2}\d{0,2}|[A-Z]{3}|IZ|DR|CN|INT|EXT)$/.test(r.pu)) r.pu = '';
       r.tail = nrm(rest).replace(NOISE, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 3; }).join(' ');   /* sobras de una o dos letras fuera */
-      r.n = num; r.q = street + ' ' + num + (r.x && r.x !== 'BIS' ? ' ' + r.x : r.x === 'BIS' ? ' bis' : '') + (r.tail ? ', ' + r.tail : '');
+      /* Al buscador solo va el municipio (palabras de 4 letras o más); restos como «izb» confundirían */
+      var town = r.tail.split(' ').some(function (w) { return w.length >= 4; }) ? r.tail : '';
+      r.n = num; r.q = street + ' ' + num + (r.x && r.x !== 'BIS' ? ' ' + r.x : r.x === 'BIS' ? ' bis' : '') + (town ? ', ' + town : '');
       return r;
     }
     /* ¿Este inmueble es la planta/puerta (y escalera/bloque) que escribió? */
@@ -135,10 +137,12 @@
     function matchUnits(list, r) { if (!r || (!r.pt && !r.pu)) return null; return list.filter(function (u) { return unitOk(u, r); }); }
     var isStore = function (u) { return /almac|estacion|suelo/i.test(u.uso || ''); };
     /* «5º B», «esc. 2, bajo izda.»: lo que escribió, para los avisos */
+    /* Para ordenar sugerencias: primero las que tienen el mismo número y la misma letra que lo escrito */
+    function exact(c, q) { if (!q || !q.n) return 0; return (+c.portalNumber === q.n ? 2 : 0) + (q.x ? (nrm(c.extension) === nrm(q.x) ? 1 : 0) : (!c.extension ? 1 : 0)); }
     function qTxt(q) { if (!q) return 'esa planta y puerta'; var pl = q.pt === '0' ? 'bajo' : q.pt === 'AT' ? 'ático' : q.pt === 'EN' ? 'entreplanta' : q.pt === 'PR' ? 'principal' : /^-?\d+$/.test(q.pt) ? q.pt + 'º' : '';
       var pu = { IZ: 'izda.', DR: 'dcha.', CN: 'centro' }[q.pu] || q.pu; return [q.es ? 'esc. ' + q.es : '', [pl, pu].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'esa planta y puerta'; }
     return { core: core, sameSt: sameSt, key: key, want: want, same: same, pick: pick, pickParcel: pickParcel, dupFloors: dupFloors, note: note,
-      parseQ: parseQ, matchUnits: matchUnits, isStore: isStore, qTxt: qTxt, ptKey: ptKey, puKey: puKey, nrm: nrm };
+      parseQ: parseQ, matchUnits: matchUnits, isStore: isStore, qTxt: qTxt, exact: exact, ptKey: ptKey, puKey: puKey, nrm: nrm };
   })();
   /* ---------- Tarifas (comunes a Packs y Ficha: un solo sitio para cambiarlas) ----------
      Precios sin IVA por tramo de superficie construida (Catastro): hasta 90 · 90–150 · 150–300 · 300–500 · más de 500 m².
@@ -529,7 +533,7 @@
               if (left) { items = loc; msg = 'Buscando direcciones…'; show(); return; }
               items = loc; msg = items.length ? '' : fail < 3 ? opt.none : 'El buscador de calles no responde ahora. Inténtalo en un momento.'; show(); return;
             }
-            var dir = got.slice().sort(function (a, b) { return named(b) - named(a) || (b.muni === 'Madrid') - (a.muni === 'Madrid') || (b.province === 'Madrid') - (a.province === 'Madrid') || a._r - b._r; }).slice(0, 5)
+            var dir = got.slice().sort(function (a, b) { return named(b) - named(a) || IBSCAT.exact(b, pq) - IBSCAT.exact(a, pq) || (b.muni === 'Madrid') - (a.muni === 'Madrid') || (b.province === 'Madrid') - (a.province === 'Madrid') || a._r - b._r; }).slice(0, 5)
               .map(function (c) { return { kind: 'dir', t: tc(c.address), s: (c.postalCode ? c.postalCode + ' · ' : '') + (c.province && c.province !== 'Madrid' ? c.province + ' · ' : '') + (c.type === 'portal' ? 'Dirección' : 'Calle'), id: c.id, type: c.type, lat: c.lat, lng: c.lng, rc: c.refCatastral, pn: c.portalNumber, ext: c.extension || '' }; });
             msg = ''; items = (townFirst ? loc.slice(0, 2).concat(dir) : dir.concat(loc)).slice(0, 7); show();
           };
