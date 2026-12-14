@@ -127,6 +127,7 @@
       /* Por si el tipo de vía no es el oficial («C/ Albufera» es Avenida): la misma búsqueda sin «Calle de…» */
       var bare = street.replace(/^(calle|cl|avenida|avda\.?|av\.?|paseo|p[ºo]\.?|plaza|pza\.?|pl\.?|ronda|camino|cmno\.?|carretera|ctra\.?|glorieta|travesia|travesía|costanilla|cuesta|callejón|callejon|pasaje|urbanizacion|urbanización)\s+((de\s+(la|las|los)|del|de)\s+)?/i, '');
       r.alt = bare && bare !== street && bare.length >= 3 ? bare + ' ' + num + tail2 : '';
+      r.name = nrm(bare || street).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(function (w) { return w.length >= 3 && !ART[w]; });
       var tp = nrm(street.slice(0, street.length - bare.length).split(' ')[0]).replace(/\./g, '');
       r.tipo = /^(calle|cl)$/.test(tp) ? 'calle' : /^(avenida|avda|av)$/.test(tp) ? 'avenida' : /^(paseo|po|pº)$/.test(tp) ? 'paseo' : /^(plaza|pza|pl)$/.test(tp) ? 'plaza' : /^(carretera|ctra)$/.test(tp) ? 'carretera' : /^(camino|cmno)$/.test(tp) ? 'camino' : tp;
       return r;
@@ -151,16 +152,26 @@
       return nrm(c.muni).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(function (w) { return w.length >= 3 && !ART[w] && tw.indexOf(' ' + w + ' ') >= 0; }).length;
     }
     /* ¿Hace falta repetir sin el tipo de vía? Solo si no salió ningún portal con ese número ni la calle tal cual se escribió */
+    /* Palabras del nombre de la calle que coinciden («Castellana» no es «Castelló») */
+    function name(c, q) {
+      if (!q || !q.name || !q.name.length) return 1; var aw = ' ' + nrm(String(c.address || '').split(',')[0]).replace(/[^a-z0-9]+/g, ' ') + ' ';
+      var k = q.name.filter(function (w) { return aw.indexOf(' ' + w + ' ') >= 0; }).length; return k * 2 >= q.name.length ? 1 + k : 0;
+    }
     function needAlt(got, q) {
-      if (!q || !q.alt || got.some(function (c) { return exact(c, q) >= 2; })) return false;
+      if (!q || !q.alt || got.some(function (c) { return exact(c, q) >= 2 && name(c, q); })) return false;
       var anyT = got.some(function (c) { return town(c, q) > 0; });
-      return !got.some(function (c) { return c.type === 'portal' && q.tipo && nrm(c.address).indexOf(q.tipo + ' ') === 0 && (anyT ? town(c, q) > 0 : c.muni === 'Madrid'); });
+      return !got.some(function (c) { return c.type === 'portal' && name(c, q) && q.tipo && nrm(c.address).indexOf(q.tipo + ' ') === 0 && (anyT ? town(c, q) > 0 : c.muni === 'Madrid'); });
+    }
+    /* Orden de las sugerencias: municipio escrito, nombre de la calle, número y letra, tipo de vía, Madrid primero */
+    function rank(a, b, q) {
+      var ty = function (c) { return q && q.tipo && nrm(c.address).indexOf(q.tipo + ' ') === 0 ? 1 : 0; };
+      return town(b, q) - town(a, q) || name(b, q) - name(a, q) || exact(b, q) - exact(a, q) || ty(b) - ty(a) || (b.muni === 'Madrid') - (a.muni === 'Madrid') || (b.province === 'Madrid') - (a.province === 'Madrid') || a._r - b._r;
     }
     function exact(c, q) { if (!q || !q.n) return 0; return (+c.portalNumber === q.n ? 2 : 0) + (q.x ? (nrm(c.extension) === nrm(q.x) ? 1 : 0) : (!c.extension ? 1 : 0)); }
     function qTxt(q) { if (!q) return 'esa planta y puerta'; var pl = q.pt === '0' ? 'bajo' : q.pt === 'AT' ? 'ático' : q.pt === 'EN' ? 'entreplanta' : q.pt === 'PR' ? 'principal' : /^-?\d+$/.test(q.pt) ? q.pt + 'º' : '';
       var pu = { IZ: 'izda.', DR: 'dcha.', CN: 'centro' }[q.pu] || q.pu; return [q.es ? 'esc. ' + q.es : '', [pl, pu].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'esa planta y puerta'; }
     return { core: core, sameSt: sameSt, key: key, want: want, same: same, pick: pick, pickParcel: pickParcel, dupFloors: dupFloors, note: note,
-      parseQ: parseQ, matchUnits: matchUnits, isStore: isStore, qTxt: qTxt, exact: exact, town: town, needAlt: needAlt, ptKey: ptKey, puKey: puKey, nrm: nrm };
+      parseQ: parseQ, matchUnits: matchUnits, isStore: isStore, qTxt: qTxt, exact: exact, town: town, name: name, needAlt: needAlt, rank: rank, ptKey: ptKey, puKey: puKey, nrm: nrm };
   })();
   /* ---------- Tarifas (comunes a Packs y Ficha: un solo sitio para cambiarlas) ----------
      Precios sin IVA por tramo de superficie construida (Catastro): hasta 90 · 90–150 · 150–300 · 300–500 · más de 500 m².
@@ -543,7 +554,6 @@
           var pq = IBSCAT.parseQ(q); lastPQ = pq;
           var got = [], left = 3, fail = 0, nq = norm(q), loc = localSug(q), nt0 = norm(pq.n ? pq.tail : '');
           var townFirst = !/\d/.test(q) && loc.length && loc[0].m.k.indexOf(nq) === 0;
-          var named = function (c) { return IBSCAT.town(c, pq); };   /* el municipio cuenta solo detrás del número: «Ronda de Segovia» no es Segovia */
           var retried = false;
           var draw = function () {
             if (my !== seq) return;
@@ -551,7 +561,7 @@
               if (left) { items = loc; msg = 'Buscando direcciones…'; show(); return; }
               items = loc; msg = items.length ? '' : fail < 3 ? opt.none : 'El buscador de calles no responde ahora. Inténtalo en un momento.'; show(); return;
             }
-            var dir = got.slice().sort(function (a, b) { return named(b) - named(a) || IBSCAT.exact(b, pq) - IBSCAT.exact(a, pq) || (b.muni === 'Madrid') - (a.muni === 'Madrid') || (b.province === 'Madrid') - (a.province === 'Madrid') || a._r - b._r; }).slice(0, 5)
+            var dir = got.slice().sort(function (a, b) { return IBSCAT.rank(a, b, pq); }).slice(0, 5)
               .map(function (c) { return { kind: 'dir', t: tc(c.address), s: (c.postalCode ? c.postalCode + ' · ' : '') + (c.province && c.province !== 'Madrid' ? c.province + ' · ' : '') + (c.type === 'portal' ? 'Dirección' : 'Calle'), id: c.id, type: c.type, lat: c.lat, lng: c.lng, rc: c.refCatastral, pn: c.portalNumber, ext: c.extension || '' }; });
             msg = ''; items = (townFirst ? loc.slice(0, 2).concat(dir) : dir.concat(loc)).slice(0, 7); show();
           };
