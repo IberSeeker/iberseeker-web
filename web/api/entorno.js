@@ -265,8 +265,8 @@ async function inundaT(p, capa) {
   var v = parseFloat(m[1]); return v > 0 && v < 100 ? Math.round(v * 10) / 10 : 0;
 }
 async function inundable(p) {
-  var r = await Promise.all([inundaT(p, 'NZ.Flood.FluvialT500'), inundaT(p, 'NZ.Flood.FluvialT100')]);
-  return { t500: r[0], t100: r[1] };
+  var t500 = await inundaT(p, 'NZ.Flood.FluvialT500'); // de una en una: la IDEE devuelve 503 con varias seguidas
+  return { t500: t500, t100: t500 ? await inundaT(p, 'NZ.Flood.FluvialT100').catch(function () { return 0; }) : 0 };
 }
 
 /* Fibra (14/12): Mapa de Servicios de Banda Ancha Fija del Ministerio para la Transformación Digital (datos de 2024),

@@ -368,12 +368,27 @@
   /* El entorno: /api/entorno reúne INE, Consorcio de Transportes, Ayuntamiento de Madrid y OpenStreetMap; la antigüedad de los
      edificios (Catastro) va aparte porque tarda más. Se guarda por punto para no repetir consultas al cambiar de piso. */
   var entCache = {}, curEnt = null;
+  /* Zona inundable desde el navegador (la IDEE a veces rechaza al servidor con un 503); si falla, vale lo que traiga /api/entorno */
+  function inuQ(c, capa) {
+    var d = .0005;
+    return fetch('https://servicios.idee.es/wms-inspire/riesgos-naturales/inundaciones?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=' + capa + '&QUERY_LAYERS=' + capa
+      + '&STYLES=&SRS=EPSG:4326&BBOX=' + (c.x - d) + ',' + (c.y - d) + ',' + (c.x + d) + ',' + (c.y + d) + '&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text/plain&FEATURE_COUNT=1')
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (t) { var m = t.match(/GRAY_INDEX = (\S+)/); if (!m) throw new Error('idee'); var v = parseFloat(m[1]); return v > 0 && v < 100 ? Math.round(v * 10) / 10 : 0; });
+  }
+  function inuFetch(c) {
+    var q = inuQ(c, 'NZ.Flood.FluvialT500').then(function (v) {
+      return v ? inuQ(c, 'NZ.Flood.FluvialT100').then(function (w) { return { t500: v, t100: w }; }, function () { return { t500: v, t100: 0 }; }) : { t500: 0, t100: 0 };
+    });
+    return Promise.race([q, new Promise(function (r) { setTimeout(function () { r(null); }, 6000); })]).catch(function () { return null; });
+  }
   function entFetch(c, u) {
     var k = c.y.toFixed(5) + ',' + c.x.toFixed(5);
     if (!entCache[k]) {
       var q = '/api/entorno?lat=' + c.y.toFixed(5) + '&lon=' + c.x.toFixed(5) + (String(u.del) === '28' && String(u.mun) === '900' ? '&madrid=1' : '') + '&rc=' + String(u.ref || '').slice(0, 14);
       var j = function (url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
-      entCache[k] = { main: j(q).catch(function () { return null; }), ed: j(q + '&parte=edificios').then(function (d) { return d && d.edificios; }).catch(function () { return null; }) };
+      var main = Promise.all([j(q).catch(function () { return null; }), inuFetch(c)]).then(function (x) { if (x[0] && x[1]) x[0].inundable = x[1]; return x[0]; });
+      entCache[k] = { main: main, ed: j(q + '&parte=edificios').then(function (d) { return d && d.edificios; }).catch(function () { return null; }) };
     }
     return entCache[k];
   }
