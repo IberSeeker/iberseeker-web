@@ -915,6 +915,17 @@ main { padding-top: 0; }
 .fx-sol-key span { white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
 .fx-sol-key i { position: relative; display: inline-block; width: 22px; height: 10px; }
 .fx-sol-note { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; max-width: 80ch; }
+/* Documento oficial del Catastro en la ficha (15/12): la misma página que va al final del PDF, ajustada al ancho */
+.fx-off { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+.fx-off-lead { margin: -6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; max-width: 80ch; }
+.fx-off-doc { display: block; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 6px 22px rgba(20, 40, 30, .08); text-decoration: none; color: inherit; }
+.fx-off-doc canvas { display: block; width: 100%; height: auto; }
+.fx-off-doc canvas + canvas { border-top: 1px solid var(--line); }
+.fx-off-doc > span { display: block; padding: 28px 20px; }
+.fx-off-doc:not(.is-ok) { min-height: 90px; }
+.fx-off-cap { margin: 0; font-size: 12.5px; color: var(--muted); }
+.fx-off-cap a { color: var(--green); font-weight: 600; }
+@media (max-width: 640px) { .fx-off-doc { margin: 0 -20px; border-radius: 0; border-left: 0; border-right: 0; box-shadow: none; } }
 @media (max-width: 520px) { .fx-act .btn { flex: 1 1 100%; justify-content: center; } }
 .fx .btn { white-space: normal; text-align: center; }
 @media print {

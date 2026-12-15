@@ -321,6 +321,10 @@
         + '<ul class="fx-parts">' + parts.map(function (c) { return '<li><span>' + esc(partWhere(c) || consName(c.n)) + '</span><span>' + esc(isCommon(c) ? 'Zonas comunes' : consName(c.n)) + '</span><b>' + fm(c.m) + ' m²</b></li>'; }).join('') + '</ul></details>'
         + '<div class="fx-whole"><p><b>¿Es tuyo el edificio completo?</b> Te preparamos un presupuesto a medida: fotos de cada vivienda, fachada con dron, tour y certificados.</p><a class="btn gold" target="_blank" rel="noopener" href="' + waLink('Hola, quiero un presupuesto para el edificio completo:\n· ' + addr + ' · ' + cpm + '\n· Ref. catastral: ' + u.ref + '\n· ' + fm(u.sfc) + ' m² según el Catastro (' + wholeDesc(parts) + ')\n· Me interesa: ') + '">Pedir presupuesto del edificio</a></div>' : '')
       + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
+      + (/^[0-9A-Z]{20}$/.test(u.ref) ? '<section class="fx-off" id="fx-off"><h3 class="fx-sec">Documento oficial del Catastro</h3>'
+        + '<p class="fx-off-lead">Consulta descriptiva y gráfica: los datos del inmueble y de la parcela, con su plano. Es la misma página que va al final del PDF.</p>'
+        + '<a class="fx-off-doc" id="fx-off-doc" href="' + pdfOff + '" target="_blank" rel="noopener" aria-label="Abrir el documento oficial del Catastro en grande"><span class="fx-ent-load">Cargando el documento del Catastro…</span></a>'
+        + '<p class="fx-off-cap">Dirección General del Catastro · <a href="' + pdfOff + '" target="_blank" rel="noopener">Verlo en grande</a></p></section>' : '')
       + '<div class="fx-act"><button type="button" class="btn" data-fx="pdf">Descargar ficha (PDF)</button><button type="button" class="btn line" data-fx="share">Compartir</button></div>'
       + '<p class="fx-sep">El PDF lleva esta ficha y, detrás, el documento oficial del Catastro, con su plano. O por separado: <button type="button" class="fx-lk" data-fx="pdf1">solo la ficha</button> · <a href="' + pdfOff + '&dl=1">solo el PDF oficial del Catastro</a></p>'
       + sellHtml(u, part)
@@ -336,7 +340,7 @@
       + '<details class="fx-src" id="fx-src" hidden><summary>Fuentes de los datos</summary><p></p></details>'
       + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Ficha generada en iberseeker.com' + refUrl(u, part) + '</p>';
     box.hidden = false;
-    loadMap(u);
+    loadMap(u); loadOff(u);
     try { history.replaceState(null, '', location.pathname + '?ref=' + u.ref + (part ? '&p=' + encodeURIComponent(pKey(part)) : '')); } catch (e) {}
     if (box.getBoundingClientRect().top > innerHeight * 0.6) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -647,9 +651,55 @@
     a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
+  /* Documento oficial del Catastro (15/12): se pide una vez por inmueble y sirve para verlo en la ficha y para el PDF */
+  var offCache = {};
+  function offBytes(u) {
+    var k = u.ref; if (!offCache[k]) offCache[k] = getBytes('/api/catastro-pdf?ref=' + u.ref + '&del=' + u.del + '&mun=' + u.mun, 20000)
+      .then(function (b) { if (!b || b.byteLength < 1000 || String.fromCharCode.apply(null, new Uint8Array(b.slice(0, 5))) !== '%PDF-') throw new Error('sin PDF'); return b; })
+      .catch(function (e) { delete offCache[k]; throw e; });
+    return offCache[k];
+  }
+  /* Se ve en la página con pdf.js (Mozilla, Apache 2.0, js/vendor), que solo se carga cuando el bloque se acerca a la pantalla */
+  var pjsP = null;
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (!pjsP) pjsP = new Promise(function (ok, ko) {
+      var s = document.createElement('script'); s.src = '/js/vendor/pdf.min.js';
+      s.onload = function () { var l = window.pdfjsLib; if (!l) return ko(new Error('pdf.js')); l.GlobalWorkerOptions.workerSrc = '/js/vendor/pdf.worker.min.js'; ok(l); };
+      s.onerror = function () { pjsP = null; ko(new Error('pdf.js')); }; document.head.appendChild(s);
+    });
+    return pjsP;
+  }
+  function loadOff(u) {
+    var sec = $('#fx-off', box), doc = $('#fx-off-doc', box); if (!sec || !doc) return;
+    var my = mapSeq, done = false;
+    var fail = function () { if (!doc.isConnected) return; doc.innerHTML = '<span class="fx-e-na">Ahora mismo el Catastro no responde. Toca aquí para abrir el documento oficial.</span>'; doc.classList.add('is-err'); };
+    var go = function () {
+      if (done) return; done = true;
+      Promise.all([offBytes(u), loadPdfJs()]).then(function (r) {
+        if (!doc.isConnected || my !== mapSeq) return;
+        return r[1].getDocument({ data: new Uint8Array(r[0].slice(0)), standardFontDataUrl: '/js/vendor/pdfjs-fonts/', isEvalSupported: false }).promise.then(function (pdf) {
+          var n = Math.min(pdf.numPages, 4), seq = Promise.resolve(), cvs = [];
+          for (var i = 1; i <= n; i++) (function (i) {
+            seq = seq.then(function () { return pdf.getPage(i); }).then(function (pg) {
+              var v1 = pg.getViewport({ scale: 1 }), want = Math.min(2400, Math.max(1400, (doc.clientWidth || 800) * Math.min(2, window.devicePixelRatio || 1)));
+              var vp = pg.getViewport({ scale: want / v1.width }), c = document.createElement('canvas');
+              c.width = Math.round(vp.width); c.height = Math.round(vp.height); c.setAttribute('role', 'img');
+              c.setAttribute('aria-label', 'Consulta descriptiva y gráfica de datos catastrales, página ' + i);
+              cvs.push(c); return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            });
+          })(i);
+          return seq.then(function () { if (!doc.isConnected) return; doc.innerHTML = ''; cvs.forEach(function (c) { doc.appendChild(c); }); doc.classList.add('is-ok'); });
+        });
+      }).catch(fail);
+    };
+    offBytes(u).catch(function () {});   /* se pide ya, así el PDF de descarga lo tiene listo */
+    if ('IntersectionObserver' in window) { var io = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); go(); } }, { rootMargin: '900px 0px' }); io.observe(sec); }
+    else go();
+  }
   async function buildPdf(u, p, withOfficial) {
     var L = await loadLib(), soft = function (pr) { return pr.catch(function () { return null; }); };
-    var offP = withOfficial ? soft(getBytes('/api/catastro-pdf?ref=' + u.ref + '&del=' + u.del + '&mun=' + u.mun, 20000)) : Promise.resolve(null);
+    var offP = withOfficial ? soft(offBytes(u).then(function (b) { return b.slice(0); })) : Promise.resolve(null);
     var logoP = soft(getBytes('/img/logo_header.png', 8000));
     var addr = cAddr(u) || 'Inmueble', muni = tc(u.muni || ''), cpm = [u.cp, muni].filter(Boolean).join(' ');
     var parts = u.multi ? u.cons : [], own = parts.filter(function (c) { return !isCommon(c); });
