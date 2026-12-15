@@ -427,7 +427,9 @@
       var q = '/api/entorno?lat=' + c.y.toFixed(5) + '&lon=' + c.x.toFixed(5) + (String(u.del) === '28' && String(u.mun) === '900' ? '&madrid=1' : '') + '&rc=' + String(u.ref || '').slice(0, 14);
       var j = function (url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
       var main = Promise.all([j(q).catch(function () { return null; }), inuFetch(c)]).then(function (x) { if (x[0] && x[1]) x[0].inundable = x[1]; return x[0]; });
-      entCache[k] = { main: main, ed: j(q + '&parte=edificios').then(function (d) { return d && d.edificios; }).catch(function () { return null; }) };
+      /* Los edificios salen del Catastro, que a veces tarda en la primera consulta: si falla, un segundo intento */
+      var edJ = function () { return j(q + '&parte=edificios').then(function (d) { return d && d.edificios; }).catch(function () { return null; }); };
+      entCache[k] = { main: main, ed: edJ().then(function (b) { return b || new Promise(function (r) { setTimeout(r, 1500); }).then(edJ); }) };
     }
     return entCache[k];
   }
