@@ -288,75 +288,8 @@ async function fibra(rc) {
   return { si: n > 0, companias: n, mbps: mb, otra: otra };
 }
 
-/* Inspección del edificio, ITE / IEE (15/12): Registro de Edificios y Construcciones del Ayuntamiento de Madrid
-   («Consulta ITE/IEE y datos del Registro de Edificios por Expediente o Dirección», servpub.madrid.es). Solo Madrid capital.
-   Tres consultas sin sesión: vía por nombre (opcion 2) → números con su código (opcion 4) → ficha del portal (opcion 6). */
-var GITE = 'https://servpub.madrid.es/GITEP_WBFICHA/SGiteCons';
-var TVA = { CL: 'CALLE', AV: 'AVENIDA', PS: 'PASEO', PZ: 'PLAZA', RD: 'RONDA', CR: 'CARRETERA', CM: 'CAMINO', GL: 'GLORIETA', TR: 'TRAVESIA', PJ: 'PASAJE',
-  CJ: 'CALLEJON', CS: 'CUESTA', CT: 'COSTANILLA', PA: 'PASADIZO', UR: 'URBANIZACION', CO: 'COLONIA', BV: 'BULEVAR', PQ: 'PARQUE', GV: 'GRAN VIA', PL: 'PLAZUELA' };
-var ENT = { ntilde: 'ñ', Ntilde: 'Ñ', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú',
-  uuml: 'ü', Uuml: 'Ü', ordm: 'º', ordf: 'ª', nbsp: ' ', amp: '&', quot: '"', lt: '<', gt: '>', ccedil: 'ç' };
-function hclean(s) {
-  return String(s || '').replace(/<[^>]*>/g, ' ').replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(+n); })
-    .replace(/&([a-zA-Z]+);/g, function (m, n) { return ENT[n] != null ? ENT[n] : ' '; }).replace(/\s+/g, ' ').trim();
-}
-var anorm = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
-async function gite(body) {
-  var r = await get(GITE, 9000, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded' }, UA), body: new URLSearchParams(body).toString() });
-  if (!r.ok) throw new Error('Registro de Edificios ' + r.status);
-  return new TextDecoder('latin1').decode(await r.arrayBuffer());
-}
-function itePortal(h) {
-  var a = h.indexOf('FECHAS DEL ACCESO'); if (a < 0) return null;
-  var t = h.slice(a, h.indexOf('</table>', a)), fv = [], m, re = /celdaValor[^>]*>([\s\S]*?)<\/td>/g;
-  while ((m = re.exec(t))) fv.push(hclean(m[1]));
-  var b = h.indexOf('Presentadas', a), out = { anyo: fv[0] || '', oblig: fv[1] || '', proxIte: fv[2] || '', maxIee: fv[3] || '', informes: [] };
-  if (b < 0) return out;
-  var e = h.indexOf('<H4', b + 20), sec = h.slice(b, e > 0 ? e : h.length), cur = null, re2 = /celdaTitulo[^>]*>([\s\S]*?)<\/td>\s*<td[^>]*celdaValor[^>]*>([\s\S]*?)<\/td>/g;
-  while ((m = re2.exec(sec))) {
-    var k = anorm(hclean(m[1])), v = hclean(m[2]);
-    if (/^n. de expediente$|^n de expediente$|^no de expediente$/.test(k) || (k.indexOf('de expediente') > 0 && k.indexOf('tipo') < 0 && k.indexOf('orden') < 0)) { cur = { exp: v }; out.informes.push(cur); continue; }
-    if (!cur) continue;
-    if (k.indexOf('fecha presentacion') === 0) cur.fecha = v;
-    else if (k === 'dictamen') cur.dictamen = v.toUpperCase();
-    else if (k.indexOf('tipo de expediente') === 0) cur.tipo = /i\.?e\.?e/i.test(v) ? 'IEE' : /i\.?t\.?e/i.test(v) ? 'ITE' : v;
-    else if (k.indexOf('parcial') === 0) cur.alcance = v;
-    else if (k.indexOf('causa') === 0) cur.causas = v.replace(/^\[|\]$/g, '');
-    else if (k.indexOf('situacion') === 0) cur.situacion = v === '-' ? '' : v;
-    else if (k.indexOf('orden de ejecucion') >= 0) cur.orden = v;
-  }
-  var d = function (s) { var x = /(\d{2})\/(\d{2})\/(\d{4})/.exec(s || ''); return x ? x[3] + x[2] + x[1] : ''; };
-  out.informes.sort(function (x, y) { return d(y.fecha) < d(x.fecha) ? -1 : d(y.fecha) > d(x.fecha) ? 1 : 0; });
-  return out;
-}
-async function ite(q) {
-  var nv = hclean(q.nv).slice(0, 80), n = parseInt(q.n, 10), l = String(q.l || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2), tv = TVA[String(q.tv || '').toUpperCase()] || '';
-  if (!nv || !(n > 0)) return { estado: 'sin-direccion' };
-  var h1 = await gite({ opcion: '2', origen: 'I', tipo_via: tv, nombre_via: anorm(nv).toUpperCase() }), m, vs = [], re = /verNumeros\((\d+),\s*'([^']*)',\s*'([^']*)',\s*'([^']*)'\)/g;
-  while ((m = re.exec(h1))) vs.push({ cod: m[1], tipo: m[2].trim(), part: m[3].trim(), nom: m[4].trim() });
-  var want = anorm(nv), sc = function (v) { var a = anorm(v.nom), b = anorm(v.part + ' ' + v.nom); return (a === want || b === want ? 10 : 0) + (tv && v.tipo === tv ? 1 : 0); };
-  vs = vs.filter(function (v) { return sc(v) >= 10; }).sort(function (x, y) { return sc(y) - sc(x); });
-  if (!vs.length) return { estado: 'sin-via' };
-  var h2 = await gite({ opcion: '4', origen: 'I', codVial: vs[0].cod }), ops = [], re3 = /<option value="(\d+)"[^>]*>\s*([^<]+?)\s*</gi;
-  while ((m = re3.exec(h2))) ops.push({ ndp: m[1], t: m[2].replace(/\s+/g, ' ').trim().toUpperCase() });
-  var tgt = String(n) + (l ? ' ' + l : ''), c = ops.filter(function (o) { return o.t === tgt; });
-  if (!c.length && l) c = ops.filter(function (o) { return o.t === String(n); });
-  if (!c.length) c = ops.filter(function (o) { return new RegExp('^' + n + ' [A-Z]{1,2}$').test(o.t); }).slice(0, 3);
-  if (!c.length) return { estado: 'sin-numero' };
-  var rs = await Promise.all(c.map(function (o) { return gite({ opcion: '6', origen: 'I', ndp: o.ndp }).then(itePortal); }));
-  var r0 = rs[0]; if (!r0) return { estado: 'sin-datos' };
-  var key = function (r) { return r && r.informes.map(function (i) { return i.exp; }).join(',') + '|' + r.maxIee + '|' + r.proxIte; };
-  if (rs.some(function (r) { return key(r) !== key(r0); })) return { estado: 'varios', portales: c.map(function (o) { return o.t; }) };
-  r0.estado = 'ok'; r0.portal = (vs[0].tipo + ' ' + (vs[0].part ? vs[0].part + ' ' : '') + vs[0].nom + ' ' + c[0].t).replace(/\s+/g, ' ');
-  return r0;
-}
-
 module.exports = async function (req, res) {
   var q = req.query || {}, p = { y: Math.round(+q.lat * 1e5) / 1e5, x: Math.round(+q.lon * 1e5) / 1e5 };
-  if (q.parte === 'ite') {
-    var it = await ite(q).catch(function () { return null; });
-    return send(res, 200, { ite: it }, it ? 259200 : 0);
-  }
   if (!(p.y > 27 && p.y < 44.5 && p.x > -18.5 && p.x < 4.6)) return send(res, 400, { error: 'Coordenadas no válidas' }, 0);
   try {
     if (q.parte === 'edificios') {
