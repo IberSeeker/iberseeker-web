@@ -47,8 +47,5 @@
     "api/entorno.js": {
       "maxDuration": 30
     }
-  },
-  "regions": [
-    "cdg1"
-  ]
+  }
 }
