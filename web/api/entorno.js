@@ -354,8 +354,7 @@ async function ite(q) {
 module.exports = async function (req, res) {
   var q = req.query || {}, p = { y: Math.round(+q.lat * 1e5) / 1e5, x: Math.round(+q.lon * 1e5) / 1e5 };
   if (q.parte === 'ite') {
-    var why = '', it = await ite(q).catch(function (e) { why = String(e && (e.cause && e.cause.code || e.message) || e).slice(0, 160); return null; });
-    if (q.debug === '1') return send(res, 200, { ite: it, error: why }, 0);
+    var it = await ite(q).catch(function () { return null; });
     return send(res, 200, { ite: it }, it ? 259200 : 0);
   }
   if (!(p.y > 27 && p.y < 44.5 && p.x > -18.5 && p.x < 4.6)) return send(res, 400, { error: 'Coordenadas no válidas' }, 0);
