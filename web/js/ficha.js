@@ -255,13 +255,13 @@
       + '<div class="fx-key"><div class="fx-m2"><span>Viviendas</span><b>' + fm(s.res) + '</b>' + (otros ? '<small>' + esc(otros) + '</small>' : '') + '</div>'
       + '<dl class="fx-grid">' + cards.map(function (r) { return '<div' + (r[3] ? ' class="' + r[3] + '"' : '') + '><dt>' + r[0] + '</dt><dd>' + r[1] + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</dd></div>'; }).join('') + '</dl></div>'
       + '<p class="fx-more">¿Sabes el piso? <button type="button" class="fx-lk" data-fx="pick">Elígelo arriba</button> y verás sus metros exactos y su ficha completa.</p>'
-      + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
+      + iteSec(cur) + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
       + '<div class="fx-act"><button type="button" class="btn line" data-fx="share">Compartir</button></div>'
       + '<div class="fx-offer fx-offer-b"><div class="fx-offer-t"><small>¿Vendes un piso en este edificio?</small><b>Que lo recorran antes de visitarlo</b><span>Fotos HDR, vídeo, tour virtual 3D y plano con medidas. Elige tu piso y te damos el precio cerrado.</span></div><button type="button" class="btn gold" data-fx="pick">Elegir mi piso</button></div>'
       + '<details class="fx-src" id="fx-src" hidden><summary>Fuentes de los datos</summary><p></p></details>'
       + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Generado en iberseeker.com/ficha</p>';
     box.hidden = false; say('');
-    loadMap(cur);
+    loadMap(cur); loadIte(cur, u0.dir);
   }
   $('#fx-bldg-go').addEventListener('click', function () { renderBuilding(fxList && !fxList.opt.subset ? unitsAll : fxList && fxList.opt.subset ? fxList.opt.subset : units); var h = $('.fx-top', box); if (h && h.getBoundingClientRect().top > innerHeight * .6) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 
@@ -320,7 +320,7 @@
       + (u.multi ? '<details class="fx-all"><summary>Ver los ' + own.length + ' elementos del edificio</summary>'
         + '<ul class="fx-parts">' + parts.map(function (c) { return '<li><span>' + esc(partWhere(c) || consName(c.n)) + '</span><span>' + esc(isCommon(c) ? 'Zonas comunes' : consName(c.n)) + '</span><b>' + fm(c.m) + ' m²</b></li>'; }).join('') + '</ul></details>'
         + '<div class="fx-whole"><p><b>¿Es tuyo el edificio completo?</b> Te preparamos un presupuesto a medida: fotos de cada vivienda, fachada con dron, tour y certificados.</p><a class="btn gold" target="_blank" rel="noopener" href="' + waLink('Hola, quiero un presupuesto para el edificio completo:\n· ' + addr + ' · ' + cpm + '\n· Ref. catastral: ' + u.ref + '\n· ' + fm(u.sfc) + ' m² según el Catastro (' + wholeDesc(parts) + ')\n· Me interesa: ') + '">Pedir presupuesto del edificio</a></div>' : '')
-      + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
+      + iteSec(u) + '<section class="fx-ent" id="fx-ent" aria-live="polite"><h3 class="fx-sec">El entorno</h3><p class="fx-ent-load">Buscando lo que hay cerca…</p></section>'
       + (/^[0-9A-Z]{20}$/.test(u.ref) ? '<section class="fx-off" id="fx-off"><h3 class="fx-sec">Documento oficial del Catastro</h3>'
         + '<p class="fx-off-lead">Consulta descriptiva y gráfica: los datos del inmueble y de la parcela, con su plano. Es la misma página que va al final del PDF.</p>'
         + '<a class="fx-off-doc" id="fx-off-doc" href="' + pdfOff + '" target="_blank" rel="noopener" aria-label="Abrir el documento oficial del Catastro en grande"><span class="fx-ent-load">Cargando el documento del Catastro…</span></a>'
@@ -340,7 +340,7 @@
       + '<details class="fx-src" id="fx-src" hidden><summary>Fuentes de los datos</summary><p></p></details>'
       + '<p class="fx-print">Datos públicos de la Dirección General del Catastro, sin validez legal · Ficha generada en iberseeker.com' + refUrl(u, part) + '</p>';
     box.hidden = false;
-    loadMap(u); loadOff(u);
+    loadMap(u); loadOff(u); loadIte(u, u.dir);
     try { history.replaceState(null, '', location.pathname + '?ref=' + u.ref + (part ? '&p=' + encodeURIComponent(pKey(part)) : '')); } catch (e) {}
     if (box.getBoundingClientRect().top > innerHeight * 0.6) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -476,7 +476,9 @@
     return 'Fuentes: INE (renta 2024, censo 2026 y viviendas turísticas de mayo de 2026) · Transporte: Consorcio Regional de Transportes de Madrid · '
       + (f.colegios === 'ayto' || f.salud === 'ayto' ? 'Colegios y salud: Ayuntamiento de Madrid, datos abiertos (CC BY 4.0) · ' : '')
       + 'Zonas inundables: Sistema Nacional de Cartografía de Zonas Inundables (MITECO), vía IDEE · Fibra: Mapa de Servicios de Banda Ancha Fija 2024 (Ministerio para la Transformación Digital) · Sol: cálculo propio con la forma del edificio en el Catastro · '
-      + 'Supermercados' + (osm ? ', colegios y salud' : '') + ': © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (Nominatim) · Edificios: Dirección General del Catastro. Minutos andando aproximados (distancia en línea recta más un 25 %).';
+      + 'Supermercados' + (osm ? ', colegios y salud' : '') + ': © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (Nominatim) · Edificios: Dirección General del Catastro'
+      + (isMad(cur) ? ' · Inspección del edificio: Registro de Edificios y Construcciones y Callejero oficial del Ayuntamiento de Madrid (datos abiertos, CC BY 4.0)' : '')
+      + '. Minutos andando aproximados (distancia en línea recta más un 25 %).';
   }
   var dlRows = function (rows) { return '<dl class="fx-e-z">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + (r[3] || '') + '</dd></div>'; }).join('') + '</dl>'; };
   /* Sol y orientación (14/12). Las fachadas salen del contorno del edificio en el Catastro (api/entorno, parte=edificios) y la
@@ -652,6 +654,55 @@
     var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), a = document.createElement('a');
     a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  /* Inspección del edificio, ITE / IEE (15/12). El resultado lo publica el Registro de Edificios del Ayuntamiento de Madrid, que no
+     deja consultarlo de forma automática: se enlaza a la página oficial de ese portal. Su código («número de policía») sale del
+     Callejero oficial del Ayuntamiento (datos abiertos, CC BY 4.0), buscando por la parcela catastral. Solo Madrid capital. */
+  var ITE_URL = 'https://servpub.madrid.es/GITEP_WBFICHA/SGiteCons', iteCache = {};
+  var isMad = function (u) { return !!u && String(u.del) === '28' && String(u.mun) === '900'; };
+  var itNorm = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+  var ITE_WHAT = 'La ITE (Inspección Técnica de Edificios) es la revisión obligatoria del estado del edificio (estructura, fachadas, cubiertas y tuberías) que hace un arquitecto o arquitecto técnico cada 10 años. '
+    + 'El IEE (Informe de Evaluación del Edificio) incluye la ITE y además revisa la accesibilidad y la eficiencia energética; en Madrid se pide a los edificios de pisos de más de 50 años.';
+  var ITE_RES = 'Favorable: el edificio está en buen estado de conservación. Desfavorable: el técnico encontró deficiencias que la comunidad tiene que arreglar.';
+  function iteSec(u) {
+    if (!isMad(u)) return '';
+    return '<section class="fx-ite" id="fx-ite"><h3 class="fx-sec">Inspección del edificio (ITE / IEE)</h3>'
+      + '<p class="fx-ite-what">' + esc(ITE_WHAT).replace('La ITE (Inspección Técnica de Edificios)', '<b>ITE</b> (Inspección Técnica de Edificios):').replace(' es la revisión', ' la revisión').replace('El IEE (Informe de Evaluación del Edificio) incluye', '<br><b>IEE</b> (Informe de Evaluación del Edificio): incluye') + '</p>'
+      + '<p class="fx-ite-what">' + esc(ITE_RES).replace('Favorable:', '<b>Favorable:</b>').replace('Desfavorable:', '<b>Desfavorable:</b>') + '</p>'
+      + '<a class="btn line fx-ite-go" id="fx-ite-go" href="' + ITE_URL + '" target="_blank" rel="noopener">Ver el resultado de este edificio en el Ayuntamiento</a>'
+      + '<p class="fx-ite-note" id="fx-ite-note">Abre el Registro de Edificios del Ayuntamiento de Madrid: resultado, fecha y cuándo toca el próximo. No es un certificado.</p></section>';
+  }
+  function iteFind(u, dir) {
+    var pc = String(u.ref || '').slice(0, 14); dir = dir || {};
+    if (!isMad(u) || !/^[0-9A-Z]{14}$/.test(pc)) return Promise.resolve(null);
+    var k = pc + '|' + (dir.pnp || '') + (dir.plp || '');
+    if (!iteCache[k]) {
+      var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 9000);
+      var url = 'https://datos.madrid.es/api/3/action/datastore_search?resource_id=200075-1-callejero-csv&limit=60&fields='
+        + encodeURIComponent('Codigo de numero,Clase de la via,Particula de la via,Nombre de la via,Literal de numeracion,Tipologia del numero')
+        + '&filters=' + encodeURIComponent(JSON.stringify({ 'Parcela catastral del numero': pc }));
+      iteCache[k] = fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+        var recs = (j && j.result && j.result.records || []).map(function (x) {
+          var m = /NUM0*(\d+)\s*([A-Z]*)/.exec(String(x['Literal de numeracion'] || ''));
+          return { ndp: x['Codigo de numero'], clase: x['Clase de la via'] || '', part: x['Particula de la via'] || '', nom: x['Nombre de la via'] || '', n: m ? +m[1] : 0, l: m ? m[2] : '', tip: x['Tipologia del numero'] || '' };
+        }).filter(function (x) { return /^\d+$/.test(String(x.ndp)); });
+        var pool = recs.filter(function (x) { return /portal/i.test(x.tip); }); if (!pool.length) pool = recs;
+        if (!pool.length) return null;
+        var n = +dir.pnp || 0, l = String(dir.plp || '').trim().toUpperCase(), nv = itNorm(dir.nv);
+        var sc = function (x) { return (x.n === n ? 4 : 0) + (x.l === l ? 2 : 0) + (nv && (itNorm(x.nom) === nv || itNorm(x.part + ' ' + x.nom) === nv) ? 3 : 0); };
+        var b = pool.slice().sort(function (a, c) { return sc(c) - sc(a); })[0];
+        return { ndp: String(b.ndp), url: ITE_URL + '?opcion=6&origen=I&ndp=' + b.ndp, same: b.n === n && b.l === l, portal: tc([b.clase, b.part, b.nom].filter(Boolean).join(' ')) + ' ' + b.n + (b.l ? ' ' + b.l : '') };
+      }).catch(function () { clearTimeout(t); delete iteCache[k]; return null; });
+    }
+    return iteCache[k];
+  }
+  function loadIte(u, dir) {
+    var sec = $('#fx-ite', box); if (!sec) return; var my = mapSeq;
+    iteFind(u, dir).then(function (r) {
+      var a = $('#fx-ite-go', box), nt = $('#fx-ite-note', box); if (my !== mapSeq || !a || !nt) return;
+      if (r) { a.href = r.url; nt.textContent = 'Abre la página oficial ' + (r.same ? 'de este portal' : 'del portal ' + r.portal) + ' en el Registro de Edificios del Ayuntamiento de Madrid: resultado, fecha y cuándo toca el próximo. No es un certificado.'; }
+      else { a.textContent = 'Consultarlo en el Ayuntamiento'; nt.textContent = 'En el Registro de Edificios del Ayuntamiento de Madrid, busca la calle y el número. No es un certificado.'; }
+    });
   }
   /* Documento oficial del Catastro (15/12): se pide una vez por inmueble y sirve para verlo en la ficha y para el PDF */
   var offCache = {};
@@ -900,6 +951,19 @@
       };
       stat('La zona', (ent.zona ? zonaRows(ent.zona) : []).concat(extraRows(ent, u)), 2);
       if (edi && edi.n) stat('Los edificios de alrededor', edRows(edi, u), 3);
+      if (isMad(u)) {   /* Inspección del edificio (ITE / IEE): la explicación y el enlace a la página oficial del portal */
+        var itr = await wait(iteFind(u, u.dir), 6000), iw = wrap(ITE_WHAT, H, 7.5, CW), ir = wrap(ITE_RES, H, 7.5, CW), need = 22 + (iw.length + ir.length) * 9.5 + 30;
+        /* Si detrás va la página del sol, las fuentes van allí y aquí cabe hasta el margen */
+        var solNext = edi && edi.sol && edi.sol.fachadas && edi.sol.fachadas.length && coordCache[String(u.ref || '').slice(0, 14)];
+        if (y - need < M + (solNext ? 6 : 76)) pageHead('El entorno');
+        txt(spaced('Inspección del edificio (ITE / IEE)'), M, y, HB, 6.5, C.muted); y -= 6; hr(y, .6); y -= 14;
+        iw.forEach(function (l) { txt(l, M, y, H, 7.5, C.ink); y -= 9.5; }); y -= 2;
+        ir.forEach(function (l) { txt(l, M, y, H, 7.5, C.muted); y -= 9.5; }); y -= 8;
+        var lt = itr ? 'Ver el resultado de ' + (itr.same ? 'este edificio' : itr.portal) + ' en el Registro de Edificios del Ayuntamiento de Madrid' : 'Consultarlo en el Registro de Edificios del Ayuntamiento de Madrid (buscar por calle y número)';
+        lt = san(lt); var lw = Math.min(CW, HB.widthOfTextAtSize(lt, 8.5));
+        txt(lt, M, y, HB, 8.5, C.green, CW); pg.drawLine({ start: { x: M, y: y - 2 }, end: { x: M + lw, y: y - 2 }, thickness: .5, color: C.green });
+        linkAt(M, y - 3, lw, 12, itr ? itr.url : ITE_URL); y -= 22;
+      }
       var cc = coordCache[String(u.ref || '').slice(0, 14)];
       if (false) stat('Orientación: ' + edi.sol.fachadas.slice().sort(function (a, b) { return a.az - b.az; }).map(function (f) { return DIRL[f.dir]; }).join(', ') + ' · sol en cada fachada (teórico, sin sombras de edificios vecinos)', solRows(edi.sol, cc).map(function (r) { return r.row; }), 2);
       var solOk = edi && edi.sol && edi.sol.fachadas && edi.sol.fachadas.length && cc;
