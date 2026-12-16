@@ -604,10 +604,28 @@
     var cPuerta = function (pu) { return SIDE[pu] ? SIDE[pu].charAt(0).toUpperCase() + SIDE[pu].slice(1) : 'Puerta ' + pu; };
     function cLabel(u) { var a = [], pl = cPlanta(u.pt); if (u.bq) a.push('Bloque ' + u.bq); if (u.es) a.push('Esc. ' + u.es); if (pl) a.push(pl + (u.pu ? (SIDE[u.pu] ? ' ' + SIDE[u.pu] : ' · puerta ' + u.pu) : '')); else if (u.pu) a.push(cPuerta(u.pu)); return a.join(' · ') || 'Inmueble'; }
     function cAddr(u) { var d = u.dir || {}, tv = TV[d.tv] || d.tv || ''; return (tc((tv ? tv + ' ' : '') + (d.nv || '')) + (d.pnp && +d.pnp ? ' ' + (+d.pnp) + (d.plp ? ' ' + String(d.plp).toUpperCase() : '') : '')).trim(); }
+    /* Si el navegador no puede leer el Catastro, se pide por nuestro servidor; si el Catastro está caído, queda su aviso en catDown */
+    var catDown = null, lastTry = null, esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    function cDown(d) { var t = JSON.stringify(d || ''); if (!/problemas t[eé]cnicos/i.test(t)) return null; var m = /"des":"([^"]+)"/.exec(t); return { aviso: m ? m[1] : '' }; }
     function cget(path, cb) {
       var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 9000);
       fetch(CAT + path, ctl ? { signal: ctl.signal } : undefined).then(function (r) { return r.json(); })
-        .then(function (d) { clearTimeout(t); cb(d); }, function () { clearTimeout(t); cb(null); });
+        .then(function (d) { clearTimeout(t); catDown = cDown(d); cb(catDown ? null : d); }, function () { clearTimeout(t); cproxy(path, cb); });
+    }
+    function cproxy(path, cb) {
+      fetch('/api/entorno?parte=catastro&p=' + encodeURIComponent(path)).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.data) { catDown = null; cb(j.data); return; }
+        catDown = { aviso: (j && j.aviso) || '' }; cb(null);
+      }).catch(function () { catDown = { aviso: '' }; cb(null); });
+    }
+    /* Aviso cuando el Catastro está caído: el fallo es suyo, no de la página; su propio aviso y «Reintentar» */
+    function downHtml(extra, wa) {
+      var av = catDown && catDown.aviso ? String(catDown.aviso).replace(/\s+/g, ' ').trim() : '';
+      if (av) av = av.charAt(0).toUpperCase() + av.slice(1).replace(/[\s.]+$/, '');
+      return '<b>El Catastro no está dando servicio en este momento.</b> Es un fallo del propio Catastro (Dirección General del Catastro, Ministerio de Hacienda), no de esta página ni de lo que has escrito. '
+        + (av ? 'Su aviso: «' + esc(av) + '». ' : 'Suele deberse a un mantenimiento y se arregla en unas horas. ')
+        + (extra || '') + '<span class="cat-acts"><button type="button" class="btn line cat-retry" data-cat-retry>Reintentar</button>'
+        + '<a class="cat-wa" target="_blank" rel="noopener" href="' + wa + '">Escríbenos por WhatsApp</a></span>';
     }
     function cUnit(rc, dt, debi) {
       var lu = (dt && dt.locs && dt.locs.lous && dt.locs.lous.lourb) || {}, li = lu.loint || {};
@@ -629,6 +647,7 @@
       return { u: [].concat(l).map(function (x) { return cUnit(x.rc, x.dt, x.debi); }), dh: true };
     }
     function catMsg(html, cls) { if (!catRes) return; catRes.className = 'cat-res' + (cls ? ' ' + cls : ''); catRes.innerHTML = html || ''; catRes.hidden = !html; }
+    if (catRes) catRes.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-cat-retry]') && lastTry) { e.preventDefault(); lastTry(); } });
     /* Salidas visibles solo cuando hacen falta: referencia catastral y elegir a mano (precio orientativo) */
     function exits(on) { st.manual = on; if (catRefBox) catRefBox.hidden = !on; if (tiManual) tiManual.hidden = !on; }
     function dropCat() { cseq++; st.cat = null; st.whole = null; catUnits = []; catWholeData = null; catWant = null; catAll = null; if (catBox) { catBox.hidden = true; catSel.innerHTML = ''; } catMsg(''); exits(false); }
@@ -636,6 +655,11 @@
       st.cat = null; st.whole = null; catUnits = []; if (catBox) catBox.hidden = true;
       var dir = (inp && inp.value) || (st.loc && st.loc.label) || '';
       var txt = 'Hola, no encuentro mi inmueble en el Catastro para calcular el precio.' + (dir ? '\n· Dirección: ' + dir : '') + (ref ? '\n· Ref. catastral: ' + ref : '') + '\n· Planta y puerta: ';
+      if (catDown) {
+        catMsg(downHtml('Cuando vuelva, pulsa «Reintentar». Mientras tanto puedes elegir la superficie a mano aquí abajo: el precio es orientativo y lo confirmamos con el Catastro antes de la sesión. ',
+          'https://wa.me/34634323162?text=' + encodeURIComponent(txt.replace('no encuentro mi inmueble en el Catastro', 'el Catastro está caído y quiero el precio de mi inmueble'))), 'esc');
+        exits(true); render(); return;
+      }
       catMsg((why ? why + ' ' : 'Sin problema. ') + 'Puedes buscarlo con la referencia catastral o elegir la superficie a mano aquí abajo; en ese caso el precio es orientativo y lo confirmamos con el Catastro antes de la sesión.'
         + '<a class="cat-wa" target="_blank" rel="noopener" href="https://wa.me/34634323162?text=' + encodeURIComponent(txt) + '">Escríbenos por WhatsApp</a>', 'esc');
       exits(true); render();
@@ -695,6 +719,7 @@
       }).join('') + more + '<option value="none">Mi inmueble no está en la lista</option>';
     }
     function catFind(it) {
+      lastTry = function () { catFind(it); };
       var my = ++cseq; st.cat = null; st.whole = null; catUnits = []; catBox.hidden = true; exits(false);
       catWant = IBSCAT.want(it); catAll = null; catQ = it.pq || null;
       if (it.type && it.type !== 'portal') { catMsg('Añade el número del portal para buscarlo en el Catastro.', 'wait'); render(); return; }
@@ -771,6 +796,7 @@
         whenShown(function () { var t = ok ? $('#pk-ctx') : $('#tu-inmueble'); if (t) t.scrollIntoView({ block: 'start' }); });
       };
       var byRef = function (ref) {
+        lastTry = function () { byRef(ref); };
         var my = ++cseq;
         dropCat(); cseq = my; catMsg('Buscando la referencia en el Catastro…', 'wait');
         cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + ref, function (d) {

@@ -288,8 +288,25 @@ async function fibra(rc) {
   return { si: n > 0, companias: n, mbps: mb, otra: otra };
 }
 
+/* Catastro de respaldo (16/12): si el navegador no puede leer el Catastro (caído o sin permiso), se pide desde aquí.
+   Devuelve sus datos tal cual o, si está caído, su propio aviso («problemas técnicos… hasta las 19:00») para enseñarlo. */
+var CATQ = /^(COVCCallejero|COVCCoordenadas)\.svc\/json\/[A-Za-z_]+\?[A-Za-z0-9=&.,:_%-]{3,200}$/;
+async function catastro(pth) {
+  try {
+    var r = await get('https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/' + pth, 12000), t = await r.text();
+    try { var d = JSON.parse(t); if (d && typeof d === 'object' && !/problemas t[eé]cnicos/i.test(t)) return { data: d }; } catch (e) {}
+    var m = /<des>([\s\S]*?)<\/des>/i.exec(t) || /"des"\s*:\s*"([^"]+)"/.exec(t);
+    return { caido: true, aviso: m ? m[1].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '' };
+  } catch (e) { return { caido: true, aviso: '' }; }
+}
+
 module.exports = async function (req, res) {
   var q = req.query || {}, p = { y: Math.round(+q.lat * 1e5) / 1e5, x: Math.round(+q.lon * 1e5) / 1e5 };
+  if (q.parte === 'catastro') {
+    if (!CATQ.test(String(q.p || ''))) return send(res, 400, { error: 'Consulta no válida' }, 0);
+    var cr = await catastro(String(q.p));
+    return send(res, 200, cr, cr.data ? 3600 : 0);
+  }
   if (!(p.y > 27 && p.y < 44.5 && p.x > -18.5 && p.x < 4.6)) return send(res, 400, { error: 'Coordenadas no válidas' }, 0);
   try {
     if (q.parte === 'edificios') {

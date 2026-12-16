@@ -774,6 +774,10 @@ main { padding-top: 0; }
 .cat-res.esc { background: rgba(168, 137, 95, .14); }
 .cat-wa { display: inline-block; margin-top: 10px; padding: 9px 16px; border-radius: 999px; background: var(--green); color: var(--ivory); font-size: 13.5px; font-weight: 600; text-decoration: none; }
 .cat-res .cat-wa { display: table; }
+/* Catastro caído (16/12): «Reintentar» y WhatsApp juntos */
+.cat-res .cat-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.cat-res .cat-acts .cat-wa { display: inline-block; margin-top: 0; }
+.cat-res .cat-retry { padding: 8px 16px; font-size: 13.5px; }
 .cat-2 { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .cat-opt { padding: 9px 16px; border-radius: 999px; border: 1px solid var(--green); background: var(--card); color: var(--green); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .cat-opt[data-w="todo"] { background: var(--green); color: var(--ivory); }

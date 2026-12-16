@@ -42,10 +42,28 @@
     window[name] = end; s.onerror = function () { end(null); }; setTimeout(function () { end(null); }, 7000);
     s.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=' + name; document.head.appendChild(s);
   }
+  /* Si el navegador no puede leer el Catastro, se pide por nuestro servidor; si el Catastro está caído, queda su aviso en catDown */
+  var catDown = null, lastTry = null;
+  function cDown(d) { var t = JSON.stringify(d || ''); if (!/problemas t[eé]cnicos/i.test(t)) return null; var m = /"des":"([^"]+)"/.exec(t); return { aviso: m ? m[1] : '' }; }
   function cget(path, cb) {
     var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 9000);
     fetch(CAT + path, ctl ? { signal: ctl.signal } : undefined).then(function (r) { return r.json(); })
-      .then(function (d) { clearTimeout(t); cb(d); }, function () { clearTimeout(t); cb(null); });
+      .then(function (d) { clearTimeout(t); catDown = cDown(d); cb(catDown ? null : d); }, function () { clearTimeout(t); cproxy(path, cb); });
+  }
+  function cproxy(path, cb) {
+    fetch('/api/entorno?parte=catastro&p=' + encodeURIComponent(path)).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.data) { catDown = null; cb(j.data); return; }
+      catDown = { aviso: (j && j.aviso) || '' }; cb(null);
+    }).catch(function () { catDown = { aviso: '' }; cb(null); });
+  }
+  /* Aviso cuando el Catastro está caído: el fallo es suyo, no de la página; su propio aviso y «Reintentar» */
+  function downHtml(extra, wa) {
+    var av = catDown && catDown.aviso ? String(catDown.aviso).replace(/\s+/g, ' ').trim() : '';
+    if (av) av = av.charAt(0).toUpperCase() + av.slice(1).replace(/[\s.]+$/, '');
+    return '<b>El Catastro no está dando servicio en este momento.</b> Es un fallo del propio Catastro (Dirección General del Catastro, Ministerio de Hacienda), no de esta página ni de lo que has escrito. '
+      + (av ? 'Su aviso: «' + esc(av) + '». ' : 'Suele deberse a un mantenimiento y se arregla en unas horas. ')
+      + (extra || '') + '<span class="cat-acts"><button type="button" class="btn line cat-retry" data-cat-retry>Reintentar</button>'
+      + '<a class="cat-wa" target="_blank" rel="noopener" href="' + wa + '">Escríbenos por WhatsApp</a></span>';
   }
   function cUnit(rc, dt, debi) {
     var lu = (dt && dt.locs && dt.locs.lous && dt.locs.lous.lourb) || {}, li = lu.loint || {};
@@ -68,6 +86,7 @@
     return { u: [].concat(l).map(function (x) { return cUnit(x.rc, x.dt, x.debi); }), one: false };
   }
   function say(t, cls) { msg.className = 'cat-res' + (cls ? ' ' + cls : ' wait'); msg.innerHTML = t || ''; msg.hidden = !t; }
+  msg.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-cat-retry]') && lastTry) { e.preventDefault(); lastTry(); } });
 
   /* Buscador de direcciones (portales) */
   var inp = $('#fx-q'), sug = $('#fx-sug'), items = [], act = -1, sseq = 0, tmr = 0, smsg = '', lastPQ = null, fxQ = null;
@@ -120,6 +139,7 @@
 
   /* Catastro: portal → inmuebles → ficha */
   function findParcel(it) {
+    lastTry = function () { findParcel(it); };
     var my = ++cseq; box.hidden = true; selBox.hidden = true; say('Buscando el portal en el Catastro…'); fxWant = window.IBSCAT ? IBSCAT.want(it) : null; fxAll = null;
     var fail = function () { if (my === cseq) escape('No hemos podido encontrarlo en el Catastro. Prueba con la referencia catastral.'); };
     var byParcel = function (pc) { cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + pc, function (d) { if (my !== cseq) return; var r = cParse(d); if (!r || !r.u.length) return fail(); listUnits(r); }); };
@@ -183,9 +203,11 @@
   function escape(why, ref) {
     var dir = inp.value.trim();
     var txt = 'Hola, no encuentro mi inmueble en el Catastro.' + (dir ? '\n· Dirección: ' + dir : '') + (ref ? '\n· Ref. catastral: ' + ref : '') + '\n· Planta y puerta: ';
+    if (catDown) { say(downHtml('Cuando vuelva, pulsa «Reintentar» y tendrás la ficha al momento; si tienes prisa, escríbenos y te la preparamos nosotros. ', waLink(txt.replace('no encuentro mi inmueble en el Catastro', 'el Catastro está caído y quiero la ficha de mi inmueble'))), 'esc'); return; }
     say((why ? why + ' ' : '') + '¿No aparece tu inmueble? Escríbenos y lo buscamos contigo. <a class="cat-wa" target="_blank" rel="noopener" href="' + waLink(txt) + '">Escríbenos por WhatsApp</a>', 'esc');
   }
   function byRef(ref) {
+    lastTry = function () { byRef(ref); };
     var my = ++cseq; say('Preparando la ficha…');
     cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + ref, function (d) {
       if (my !== cseq) return; var r = cParse(d);
@@ -199,7 +221,7 @@
   $('#fx-ref-f').addEventListener('submit', function (e) {
     e.preventDefault();
     var ref = $('#fx-ref').value.toUpperCase().replace(/[^0-9A-Z]/g, ''); fxWant = null; fxAll = null;
-    if (/^[0-9A-Z]{14}$/.test(ref)) { units = []; selBox.hidden = true; box.hidden = true; var my = ++cseq; say('Buscando la parcela…'); cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + ref, function (d) { if (my !== cseq) return; var r = cParse(d); if (!r) { escape('No encontramos esa referencia en el Catastro.', ref); return; } listUnits(r); }); return; }
+    if (/^[0-9A-Z]{14}$/.test(ref)) { lastTry = function () { $('#fx-ref').value = ref; $('#fx-ref-f').dispatchEvent(new Event('submit', { cancelable: true })); }; units = []; selBox.hidden = true; box.hidden = true; var my = ++cseq; say('Buscando la parcela…'); cget('COVCCallejero.svc/json/Consulta_DNPRC?RefCat=' + ref, function (d) { if (my !== cseq) return; var r = cParse(d); if (!r) { escape('No encontramos esa referencia en el Catastro.', ref); return; } listUnits(r); }); return; }
     if (!/^[0-9A-Z]{20}$/.test(ref)) { say('La referencia catastral tiene 20 letras y números. La encontrarás en el recibo del IBI.', 'warn'); return; }
     units = []; selBox.hidden = true; byRef(ref);
   });
