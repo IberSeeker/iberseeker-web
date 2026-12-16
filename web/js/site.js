@@ -359,6 +359,15 @@
       run();
     }, { threshold: 0.6 }).observe(cmp);
   });
+  /* Pestañas de ejemplos (amueblado virtual: vivienda / local comercial) */
+  $$('.xtabs [data-pane]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var box = b.closest('.xmedia'), k = b.dataset.pane;
+      $$('[data-pane]', box).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      $$('[data-pane-id]', box).forEach(function (x) { x.hidden = x.dataset.paneId !== k; });
+      $$('[data-cap]', box).forEach(function (x) { x.hidden = x.dataset.cap !== k; });
+    });
+  });
 
   /* ---------- Packs y carrito ---------- */
   if (document.getElementById('extras-list')) {
