@@ -391,6 +391,7 @@
     ];
     var st = { pack: null, size: 0, q: {}, tipo: 'piso', loc: null, cat: null, whole: null, manual: false, extra: 0, xOpen: false };
     var obarWant = false;   /* barra «Tu pedido» del móvil */
+    var xSeen = false;   /* 20/12: el paso 3 (extras) ya pasó por la pantalla con un pack elegido */
     /* 14/12: metros que no salen en el Catastro (sótano, altillo, ampliación), indicados por el cliente: se suman para el tramo de precio */
     var m2Tot = function () { return st.cat ? st.cat.sfc + (st.extra || 0) : 0; };
     var keepCat = false;
@@ -490,7 +491,7 @@
           + '<span class="cat-xrow"><label for="cat-x">+</label><input id="cat-x" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0" value="' + (st.extra || '') + '"> m²</span>'
           + '<small id="cat-xerr" class="cat-xerr" hidden>Escribe solo números, por ejemplo 50.</small></span>'
           + '<button type="button" class="cat-no">¿No es tu inmueble o los metros no cuadran?</button>'
-          + '<button type="button" class="cat-go">' + (st.loc ? 'Listo: tus precios ya están calculados.' : 'Listo: precios calculados con esta superficie.') + ' <b>Ver precios ↓</b></button>', 'ok');
+          + '<button type="button" class="cat-go">' + (st.loc ? 'Listo: tus precios ya están calculados.' : 'Listo: precios calculados con esta superficie.') + ' <b>Siguiente: elige tu pack ↓</b></button>', 'ok');
       }
       var exact = !!st.cat;   /* precio cerrado solo con los metros del Catastro */
       var on = $('#o-note'); if (on) on.textContent = !st.loc ? 'Busca tu inmueble para cerrar el precio.' : consult() ? 'Te respondemos con un presupuesto a medida.' : exact ? 'Precio cerrado, desplazamiento incluido.' : 'Precio orientativo: lo confirmamos con el Catastro antes de la sesión.';
@@ -502,7 +503,7 @@
       $('#o-total').textContent = pk && consult() ? 'A consultar' : eur(total) + ' + IVA';
       var send = $('#o-send');
       send.textContent = consult() ? 'Consultar por WhatsApp' : 'Pedir por WhatsApp';
-      if (pk && st.loc) {
+      if (pk && st.loc && xSeen) {
         /* 20/12: mensaje del pedido con nº, qué incluye, dirección con planta y puerta, ficha y mapa (aprobado por Martín) */
         var dirTxt = st.loc.label + (st.loc.muni && st.loc.label.indexOf(st.loc.muni) < 0 ? ', ' + st.loc.muni : '');
         var vid = st.pack === 'elite' || st.q.dron > 0 ? 90 : 60;
@@ -530,7 +531,9 @@
       } else {
         /* 20/12 (comentario de Julien): el botón ya no queda gris y muerto; lleva al paso que falta */
         send.removeAttribute('aria-disabled'); send.classList.add('need'); send.removeAttribute('target'); delete send.dataset.txt;
-        if (!st.loc) { send.dataset.go = '1'; send.href = '#tu-inmueble'; send.textContent = 'Falta la dirección · Escríbela ↑'; }
+        /* El botón guía paso a paso: primero los extras (paso 3), luego la dirección si falta, y al final WhatsApp */
+        if (pk && !xSeen) { send.dataset.go = '3'; send.href = '#paso-3'; send.textContent = 'Siguiente: extras ↓'; }
+        else if (!st.loc) { send.dataset.go = '1'; send.href = '#tu-inmueble'; send.textContent = 'Falta la dirección · Escríbela ↑'; }
         else { send.dataset.go = '2'; send.href = '#paso-2'; send.textContent = 'Elige un pack ↑'; }
       }
       /* Pasos: ✓ en el 1 cuando el inmueble está elegido y en el 2 cuando hay pack */
@@ -553,9 +556,15 @@
         if (send.dataset.go) { obs.dataset.go = send.dataset.go; obs.removeAttribute('target'); } else { delete obs.dataset.go; obs.target = '_blank'; }
         obarWant = !!pk; syncBar();
       }
+      if (pk && !xSeen) setTimeout(checkX, 0);
     }
     function orderNo() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return 'IBS-' + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); }
     function freshWa() { var o = $('#o-send'); if (!o || !o.dataset.txt || o.dataset.go) return; var h = 'https://wa.me/34634323162?text=' + encodeURIComponent(o.dataset.txt.replace('{N}', orderNo())); o.href = h; var b = $('#obar-send'); if (b && !b.dataset.go) b.href = h; }
+    function checkX() {   /* marca el paso 3 como visto cuando entra en pantalla con un pack elegido */
+      if (xSeen || !st.pack) return; var h = $('#paso-3'); if (!h) return;
+      if (h.getBoundingClientRect().top < window.innerHeight * 0.8) { xSeen = true; render(); }
+    }
+    window.addEventListener('scroll', checkX, { passive: true });
     function syncBar() {
       var ob = $('#obar'), ord = $('#order'); if (!ob || !ord) return;
       var ae = document.activeElement, typing = !!ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);   /* mientras se escribe, no tapa las sugerencias */
@@ -570,7 +579,8 @@
         var box = $('#tu-inmueble'), q = $('#loc-q');
         if (q) q.focus({ preventScroll: true });   /* en el móvil abre el teclado */
         if (box) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); setTimeout(function () { box.classList.remove('flash'); }, 2200); }
-      } else { var p2 = $('#paso-2'); if (p2) p2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      } else if (go === '3') { var p3 = $('#paso-3'); if (p3) p3.scrollIntoView({ behavior: 'smooth', block: 'start' }); xSeen = true; render(); }
+      else { var p2 = $('#paso-2'); if (p2) p2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     }
     var oSend = $('#o-send');
     if (oSend) oSend.addEventListener('click', function (e) { if (oSend.dataset.go) { e.preventDefault(); goStep(oSend.dataset.go); } else freshWa(); });
@@ -849,7 +859,7 @@
             catMsg('Elige tu planta y puerta en la lista. Como el edificio es un único inmueble en el Catastro, los metros de cada piso no incluyen zonas comunes.<button type="button" class="cat-opt cat-back" data-w="todo">No, es el edificio completo</button>', 'esc');
             render(); catSel.focus();
           }
-          else { st.cat = null; exits(false); if (catBox) catBox.hidden = true; st.whole = catWholeData; st.size = tierOf(catWholeData.sfc); catMsg('<b>Edificio completo</b> · ' + fm(catWholeData.sfc) + ' m² según el Catastro · ' + catWholeData.desc + '. Elige el pack que te interese y te preparamos un presupuesto a medida.<button type="button" class="cat-go">Ver packs <b>↓</b></button><button type="button" class="cat-opt cat-back" data-w="piso">No, es un piso o un local</button>', 'esc'); render(); }
+          else { st.cat = null; exits(false); if (catBox) catBox.hidden = true; st.whole = catWholeData; st.size = tierOf(catWholeData.sfc); catMsg('<b>Edificio completo</b> · ' + fm(catWholeData.sfc) + ' m² según el Catastro · ' + catWholeData.desc + '. Elige el pack que te interese y te preparamos un presupuesto a medida.<button type="button" class="cat-go">Siguiente: elige tu pack <b>↓</b></button><button type="button" class="cat-opt cat-back" data-w="piso">No, es un piso o un local</button>', 'esc'); render(); }
           return;
         }
         if (e.target.closest('.cat-no')) { var r0 = st.cat && st.cat.ref, keepU = catUnits, hadList = keepU.length > 1; catEscape('', r0); if (hadList) { catUnits = keepU; catBox.hidden = false; catSel.value = ''; } }
