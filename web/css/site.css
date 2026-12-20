@@ -1035,3 +1035,8 @@ main { padding-top: 0; }
 @media (min-width: 960px) { .obar { display: none; } }
 .extras .xp { white-space: nowrap; display: inline-block; }
 .obar-t b .dd { margin: 0 4px 0 0; }
+/* 20/12: extra recomendado según el pack (paso 3) */
+.extras .x-rec { display: table; margin: 0 0 7px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; padding: 3px 10px; border-radius: 999px; background: var(--gold); color: var(--green-deep, #0d2f27); }
+.extras .x-rec[hidden] { display: none; }
+.extras .xp { margin-left: 0; }
+.extras li > div > b { margin-right: 6px; }

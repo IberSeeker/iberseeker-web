@@ -416,7 +416,7 @@
     var list = $('#extras-list');
     EXTRAS.forEach(function (x) {
       var li = document.createElement('li'); li.dataset.x = x.id;
-      li.innerHTML = '<div><b>' + x.n + '</b><span class="xp"></span></div><div class="stepper"><button type="button" aria-label="Quitar ' + x.n + '">−</button><output>0</output><button type="button" aria-label="Añadir ' + x.n + '">+</button></div><p>' + x.d + '</p><span class="why-off" hidden></span>';
+      li.innerHTML = '<div><span class="x-rec" hidden>Recomendado para tu pack</span><b>' + x.n + '</b><span class="xp"></span></div><div class="stepper"><button type="button" aria-label="Quitar ' + x.n + '">−</button><output>0</output><button type="button" aria-label="Añadir ' + x.n + '">+</button></div><p>' + x.d + '</p><span class="why-off" hidden></span>';
       var bs = li.querySelectorAll('button');
       bs[0].addEventListener('click', function () { st.q[x.id] = Math.max(0, st.q[x.id] - 1); render(); });
       bs[1].addEventListener('click', function () {
@@ -446,6 +446,8 @@
         $$('[data-v]', b).forEach(function (f) { f.textContent = st.pack === b.dataset.pack && st.q.dron > 0 ? 90 : 60; });
       });
       var lines = [], total = 0;
+      /* 20/12: un solo extra recomendado según el pack (paso 3, sin preguntar ni bloquear). Casas sin dron: dron exterior */
+      var recX = !pk ? '' : (st.tipo === 'casa' && pk.inc.indexOf('dron') < 0) ? 'dron' : ({ esencial: 'fotos', visual: 'combo', integral: 'reel', elite: 'reel' })[st.pack] || '';
       if (pk) { total += pkPrice(pk); lines.push(['Pack ' + pk.n + ' · ' + (st.whole ? 'Edificio completo' : TIPO_L[st.tipo] + ' · ' + SIZES[st.size]), eur(pkPrice(pk))]); }
       EXTRAS.forEach(function (x) {
         var li = list.querySelector('[data-x="' + x.id + '"]'), off = !pk, why = '', xp = xPrice(x);
@@ -458,6 +460,7 @@
         if (!pk) why = 'Elige primero un pack.';
         if (off) st.q[x.id] = 0;
         li.classList.toggle('off', off);
+        var rc = li.querySelector('.x-rec'); if (rc) rc.hidden = !(x.id === recX && !off && !(st.q[x.id] > 0));
         var w = li.querySelector('.why-off'); w.hidden = !why || !off; w.textContent = why;
         var bs = li.querySelectorAll('button'); bs[0].disabled = off || st.q[x.id] === 0; bs[1].disabled = off || (x.one && st.q[x.id] >= 1);
         li.querySelector('output').textContent = st.q[x.id];
