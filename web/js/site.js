@@ -188,6 +188,7 @@
     var FEE_STEP = 10, CASA_CERT = 50, MAX_KM = 60, MAX_M2 = 750;
     var LON0 = -3.7038, LAT0 = 40.4168, KX = 111.32 * Math.cos(LAT0 * Math.PI / 180), KY = 110.57;
     var toKm = function (lon, lat) { return [(lon - LON0) * KX, -(lat - LAT0) * KY]; };
+    var toLL = function (x, y) { return [LAT0 - y / KY, LON0 + x / KX]; };   /* al revés: para el enlace del mapa en el pedido */
     var r9 = function (n) { return Math.ceil((n + 1) / 10) * 10 - 1; };
     var tierOf = function (m) { return m <= 90 ? 0 : m <= 150 ? 1 : m <= 300 ? 2 : m <= 500 ? 3 : 4; };
     var own = function (d, cap) { if (cap || d <= 10) return 0; return FEE_STEP * Math.floor(Math.min(d, MAX_KM) / 10); };
@@ -199,7 +200,7 @@
       var c = P.inc.indexOf('cert') >= 0;
       return { consult: false, d: d, price: r9(P.p[tierOf(m2)] + (c ? (casa ? CASA_CERT : 0) + tech(d) : 0) + own(d, cap)), pack: P, fotos: P.f[tierOf(m2)] };
     }
-    return { PACKS: PACKS, FEE_STEP: FEE_STEP, CASA_CERT: CASA_CERT, MAX_KM: MAX_KM, MAX_M2: MAX_M2, toKm: toKm, r9: r9, tierOf: tierOf, own: own, tech: tech, quote: quote };
+    return { PACKS: PACKS, FEE_STEP: FEE_STEP, CASA_CERT: CASA_CERT, MAX_KM: MAX_KM, MAX_M2: MAX_M2, toKm: toKm, toLL: toLL, r9: r9, tierOf: tierOf, own: own, tech: tech, quote: quote };
   })();
   var DUP_NOTE = 'Hay pisos con la misma planta y puerta en distintas escaleras: comprueba la tuya. Si dudas, la referencia catastral del recibo del IBI lo aclara.';
   window.IBSCAT.DUP_NOTE = DUP_NOTE;
@@ -502,15 +503,33 @@
       var send = $('#o-send');
       send.textContent = consult() ? 'Consultar por WhatsApp' : 'Pedir por WhatsApp';
       if (pk && st.loc) {
-        var txt = (consult() ? 'Hola, quiero consultar este trabajo:\n' : 'Hola, quiero pedir:\n') + lines.map(function (l) { return '· ' + l[0] + ': ' + (consult() ? '' : l[1]); }).join('\n') + (consult() ? '' : '\nTotal: ' + $('#o-total').textContent + ' (desplazamiento incluido)') + '\nDirección: ' + st.loc.label + (st.loc.muni && st.loc.label.indexOf(st.loc.muni) < 0 ? ', ' + st.loc.muni : '')
-          + (st.whole ? '\nEdificio completo · ' + fm(st.whole.sfc) + ' m² según el Catastro · ' + st.whole.desc + '\nRef. catastral: ' + st.whole.ref : '')
+        /* 20/12: mensaje del pedido con nº, qué incluye, dirección con planta y puerta, ficha y mapa (aprobado por Martín) */
+        var dirTxt = st.loc.label + (st.loc.muni && st.loc.label.indexOf(st.loc.muni) < 0 ? ', ' + st.loc.muni : '');
+        var vid = st.pack === 'elite' || st.q.dron > 0 ? 90 : 60;
+        var inc = [pk.f[t] + ' fotos HDR'];
+        if (st.pack !== 'esencial') inc.push((st.pack === 'visual' ? 'vídeo 4K de ' : 'vídeo de ') + vid + ' s');
+        if (st.pack === 'elite') inc.push('dron exterior (' + DRON_F[t] + ' fotos aéreas)');
+        if (pk.inc.indexOf('tour') >= 0) inc.push('tour 3D', 'plano 2D', 'certificado energético');
+        var whenEl = $('.pk[data-pack="' + st.pack + '"] .when');
+        var incTxt = '  Incluye ' + inc.slice(0, -1).join(', ') + (inc.length > 1 ? ' y ' : '') + inc[inc.length - 1] + (whenEl ? ' · ' + whenEl.textContent.trim().replace(/^Entrega/, 'entrega').replace(' · certificado', ' (certificado') + (/certificado/.test(whenEl.textContent) ? ')' : '') : '');
+        var lst = lines.map(function (l, k) { return '· ' + l[0] + ': ' + (consult() ? '' : l[1]) + (k === 0 ? '\n' + incTxt : ''); }).join('\n');
+        var ref = st.cat ? st.cat.ref : st.whole ? st.whole.ref : '';
+        var ll = IBSPRICE.toLL(st.loc.x, st.loc.y);
+        var txt = (consult() ? 'Hola, quiero consultar este trabajo (consulta {N}):\n' : 'Hola, quiero pedir (pedido {N}):\n') + lst
+          + (consult() ? '' : '\nTotal: ' + $('#o-total').textContent + ' (desplazamiento incluido)')
+          + '\nDirección: ' + dirTxt + (st.cat && st.cat.lbl !== 'Inmueble' ? ' · ' + st.cat.lbl : '')
+          + (st.whole ? '\nEdificio completo · ' + fm(st.whole.sfc) + ' m² según el Catastro · ' + st.whole.desc + ' · Ref. ' + st.whole.ref : '')
           + (!st.cat && !st.whole ? '\nInmueble: ' + TIPO_L[st.tipo] + ' · ' + SIZES[st.size] + ' (elegido a mano, pendiente de confirmar con el Catastro)' : '')
-          + (st.cat ? '\nInmueble: ' + st.cat.uso + (st.cat.lbl !== 'Inmueble' ? ' · ' + st.cat.lbl : '') + ' · ' + fm(st.cat.sfc) + ' m² según el Catastro' + (st.extra ? ' + ' + fm(st.extra) + ' m² indicados por el cliente (sótano, altillo o ampliación) = ' + fm(m2Tot()) + ' m²' : '') + (st.cat.cadr ? '\nEn el Catastro figura como: ' + st.cat.cadr : '') + '\nRef. catastral: ' + st.cat.ref : '');
+          + (st.cat ? '\n' + st.cat.uso + ' · ' + fm(st.cat.sfc) + ' m² según el Catastro' + (st.extra ? ' + ' + fm(st.extra) + ' m² indicados por el cliente (sótano, altillo o ampliación) = ' + fm(m2Tot()) + ' m²' : '') + ' · Ref. ' + st.cat.ref + (st.cat.cadr ? '\nEn el Catastro figura como: ' + st.cat.cadr : '') : '')
+          + (ref ? '\nFicha: https://iberseeker.com/ficha?ref=' + ref : '')
+          + '\nMapa: https://www.google.com/maps?q=' + ll[0].toFixed(6) + ',' + ll[1].toFixed(6);
+        send.dataset.txt = txt;
+        txt = txt.replace('{N}', orderNo());
         send.href = 'https://wa.me/34634323162?text=' + encodeURIComponent(txt); send.removeAttribute('aria-disabled');
         send.classList.remove('need'); delete send.dataset.go; send.target = '_blank';
       } else {
         /* 20/12 (comentario de Julien): el botón ya no queda gris y muerto; lleva al paso que falta */
-        send.removeAttribute('aria-disabled'); send.classList.add('need'); send.removeAttribute('target');
+        send.removeAttribute('aria-disabled'); send.classList.add('need'); send.removeAttribute('target'); delete send.dataset.txt;
         if (!st.loc) { send.dataset.go = '1'; send.href = '#tu-inmueble'; send.textContent = 'Falta la dirección · Escríbela ↑'; }
         else { send.dataset.go = '2'; send.href = '#paso-2'; send.textContent = 'Elige un pack ↑'; }
       }
@@ -535,6 +554,8 @@
         obarWant = !!pk; syncBar();
       }
     }
+    function orderNo() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return 'IBS-' + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); }
+    function freshWa() { var o = $('#o-send'); if (!o || !o.dataset.txt || o.dataset.go) return; var h = 'https://wa.me/34634323162?text=' + encodeURIComponent(o.dataset.txt.replace('{N}', orderNo())); o.href = h; var b = $('#obar-send'); if (b && !b.dataset.go) b.href = h; }
     function syncBar() {
       var ob = $('#obar'), ord = $('#order'); if (!ob || !ord) return;
       var ae = document.activeElement, typing = !!ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);   /* mientras se escribe, no tapa las sugerencias */
@@ -552,9 +573,9 @@
       } else { var p2 = $('#paso-2'); if (p2) p2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     }
     var oSend = $('#o-send');
-    if (oSend) oSend.addEventListener('click', function (e) { if (oSend.dataset.go) { e.preventDefault(); goStep(oSend.dataset.go); } });
+    if (oSend) oSend.addEventListener('click', function (e) { if (oSend.dataset.go) { e.preventDefault(); goStep(oSend.dataset.go); } else freshWa(); });
     var obSend = $('#obar-send');
-    if (obSend) obSend.addEventListener('click', function (e) { if (obSend.dataset.go) { e.preventDefault(); goStep(obSend.dataset.go); } });
+    if (obSend) obSend.addEventListener('click', function (e) { if (obSend.dataset.go) { e.preventDefault(); goStep(obSend.dataset.go); } else freshWa(); });
     var obT = $('#obar-t');
     if (obT) obT.addEventListener('click', function () { $('#order').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     /* ---------- Ubicación: el municipio se saca de la posición (sin mapa a la vista) ---------- */
