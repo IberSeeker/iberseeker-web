@@ -839,6 +839,7 @@
       onFail: function () { $('#loc-res').textContent = ''; catEscape('No hemos podido situar esa dirección.'); },
       onPick: function (it) {
         dropCat();
+        var qi = $('#loc-q'); if (qi && document.activeElement === qi) qi.blur();   /* 21/12: suelta la casilla (cierra el teclado del móvil) para que se vea la barra y la lista de planta y puerta */
         if (it.kind === 'mun') { setLoc(it.m.c[0], it.m.c[1], it.m.n); catEscape('Para sacar los metros del Catastro necesitamos la calle y el número.'); return; }
         var p = toKm(it.lng, it.lat); setLoc(p[0], p[1], it.t);
         catFind(it);
