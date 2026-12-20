@@ -565,6 +565,7 @@
       if (h.getBoundingClientRect().top < window.innerHeight * 0.8) { xSeen = true; render(); }
     }
     window.addEventListener('scroll', checkX, { passive: true });
+    if ('IntersectionObserver' in window && $('#paso-3')) new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) checkX(); }, { rootMargin: '0px 0px -20% 0px' }).observe($('#paso-3'));
     function syncBar() {
       var ob = $('#obar'), ord = $('#order'); if (!ob || !ord) return;
       var ae = document.activeElement, typing = !!ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);   /* mientras se escribe, no tapa las sugerencias */
