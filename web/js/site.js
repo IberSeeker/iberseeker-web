@@ -428,7 +428,7 @@
       });
       list.appendChild(li);
     });
-    $$('.pk').forEach(function (b) { b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }); b.addEventListener('click', function () { st.pack = st.pack === b.dataset.pack ? null : b.dataset.pack; render(); }); });
+    $$('.pk').forEach(function (b) { b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }); b.addEventListener('click', function () { st.pack = st.pack === b.dataset.pack ? null : b.dataset.pack; xSeen = false; render(); }); });
     $$('[data-size]').forEach(function (c) { c.addEventListener('click', function () { st.size = +c.dataset.size; render(); }); });
     $$('[data-tipo]').forEach(function (c) { c.addEventListener('click', function () { st.tipo = c.dataset.tipo; render(); }); });
     function render() {
@@ -501,7 +501,7 @@
       $('#o-lines').innerHTML = lines.map(function (l) { return '<li><span>' + l[0] + '</span><span>' + l[1] + '</span></li>'; }).join('');
       $('#o-empty').hidden = !!pk;
       $('#o-total').textContent = pk && consult() ? 'A consultar' : eur(total) + ' + IVA';
-      var send = $('#o-send');
+      var send = $('#o-send'), done1 = !!st.loc && (!!st.cat || !!st.whole || st.manual);
       send.textContent = consult() ? 'Consultar por WhatsApp' : 'Pedir por WhatsApp';
       if (pk && st.loc && xSeen) {
         /* 20/12: mensaje del pedido con nº, qué incluye, dirección con planta y puerta, ficha y mapa (aprobado por Martín) */
@@ -532,12 +532,12 @@
         /* 20/12 (comentario de Julien): el botón ya no queda gris y muerto; lleva al paso que falta */
         send.removeAttribute('aria-disabled'); send.classList.add('need'); send.removeAttribute('target'); delete send.dataset.txt;
         /* El botón guía paso a paso: primero los extras (paso 3), luego la dirección si falta, y al final WhatsApp */
-        if (pk && !xSeen) { send.dataset.go = '3'; send.href = '#paso-3'; send.textContent = 'Siguiente: extras ↓'; }
-        else if (!st.loc) { send.dataset.go = '1'; send.href = '#tu-inmueble'; send.textContent = 'Falta la dirección · Escríbela ↑'; }
-        else { send.dataset.go = '2'; send.href = '#paso-2'; send.textContent = 'Elige un pack ↑'; }
+        if (!pk && st.loc) { send.dataset.go = '2'; send.href = '#paso-2'; send.textContent = 'Siguiente: elige tu pack ↓'; }
+        else if (pk && !xSeen) { send.dataset.go = '3'; send.href = '#paso-3'; send.textContent = 'Siguiente: extras ↓'; }
+        else { send.dataset.go = '1'; send.href = '#tu-inmueble'; send.textContent = 'Falta la dirección · Escríbela ↑'; }
       }
       /* Pasos: ✓ en el 1 cuando el inmueble está elegido y en el 2 cuando hay pack */
-      var done1 = !!st.loc && (!!st.cat || !!st.whole || st.manual);
+      done1 = !!st.loc && (!!st.cat || !!st.whole || st.manual);
       var s1 = $('#st1'); if (s1) { s1.classList.toggle('done', done1); $('i', s1).textContent = done1 ? '✓' : '1'; }
       var s2 = $('#st2'); if (s2) { s2.classList.toggle('done', !!pk); $('i', s2).textContent = pk ? '✓' : '2'; }
       var tb = $('#tu-inmueble'); if (tb) tb.classList.toggle('done', done1);
@@ -554,7 +554,8 @@
         obs.className = send.className; obs.href = send.href;
         obs.textContent = send.dataset.go === '1' ? 'Falta la dirección ↑' : send.textContent;
         if (send.dataset.go) { obs.dataset.go = send.dataset.go; obs.removeAttribute('target'); } else { delete obs.dataset.go; obs.target = '_blank'; }
-        obarWant = !!pk; syncBar();
+        ob.classList.toggle('solo', !pk);
+        obarWant = !!pk || done1; syncBar();
       }
       if (pk && !xSeen) setTimeout(checkX, 0);
     }
@@ -568,7 +569,7 @@
     if ('IntersectionObserver' in window && $('#paso-3')) new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) checkX(); }, { rootMargin: '0px 0px -20% 0px' }).observe($('#paso-3'));
     function syncBar() {
       var ob = $('#obar'), ord = $('#order'); if (!ob || !ord) return;
-      var ae = document.activeElement, typing = !!ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);   /* mientras se escribe, no tapa las sugerencias */
+      var ae = document.activeElement, typing = !!ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && /^(text|search|number|tel|email)$/.test(ae.type)));   /* mientras se escribe, no tapa las sugerencias */
       var on = obarWant && !typing && window.innerWidth < 960 && ord.getBoundingClientRect().top > window.innerHeight - 40;   /* se esconde al llegar a «Tu pedido» */
       ob.classList.toggle('on', on); if (on) ob.removeAttribute('inert'); else ob.setAttribute('inert', '');
     }

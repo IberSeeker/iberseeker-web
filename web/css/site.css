@@ -1040,3 +1040,6 @@ main { padding-top: 0; }
 .extras .x-rec[hidden] { display: none; }
 .extras .xp { margin-left: 0; }
 .extras li > div > b { margin-right: 6px; }
+/* Barra del móvil sin pack (paso 1 hecho): un solo botón a todo el ancho */
+.obar.solo .obar-t { display: none; }
+.obar.solo .btn { margin-left: 0; flex: 1; }
