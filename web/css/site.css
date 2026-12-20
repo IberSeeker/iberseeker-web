@@ -1002,3 +1002,19 @@ main { padding-top: 0; }
 @media (max-width: 479px) { .fx-band-card .row { flex-direction: column; } .fx-band-card input { width: 100%; flex: none; } .fx-band-card .btn { width: 100%; } }
 @media (min-width: 960px) and (max-width: 1199px) { .nav { gap: 20px; font-size: 14px; } .nav-new::after { right: -10px; } }
 .nav a.nav-new.active::after { top: auto; right: 0; padding: 0; border-radius: 0; font-size: 0; }
+/* 20/12: Packs en 4 pasos (idea de Martín tras el comentario de Julien). Números discretos en dorado; ✓ en verde al completar */
+.step { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--gold); }
+.step i { font-style: normal; letter-spacing: 0; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--gold); font-size: 12px; font-weight: 600; line-height: 1; transition: background-color .3s, border-color .3s, color .3s; }
+.step.done i { background: var(--green); border-color: var(--green); color: var(--ivory); }
+.step-h { display: grid; gap: 8px; margin: 0 0 12px; }
+.extras-h.step-h { margin: 44px 0 8px; }
+.extras-h .ti-h small { font-family: var(--sans); font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--muted); margin-left: 6px; }
+.ti.step1 { padding: 22px 20px 18px; border: 1px solid rgba(18, 63, 53, .32); border-radius: 20px; background: rgba(18, 63, 53, .045); transition: box-shadow .45s, border-color .45s, background-color .45s; }
+@media (min-width: 700px) { .ti.step1 { padding: 30px 32px 24px; } }
+.ti.step1 .loc-search input { border-color: rgba(18, 63, 53, .5); background: #fff; }
+.ti.step1 .cat-res:not(.wait):not(.warn) { background: var(--card); }
+.ti.step1.done { border-color: rgba(18, 63, 53, .2); background: rgba(18, 63, 53, .025); }
+.ti.step1.flash { border-color: var(--green); box-shadow: 0 0 0 6px rgba(18, 63, 53, .16); }
+.order .step { margin-bottom: -2px; }
+.o-inm { margin: -6px 0 0; font-size: 14px; line-height: 1.45; color: var(--green); }
+.order .btn.need { background: transparent; color: var(--green); border-color: var(--green); padding-left: 18px; padding-right: 18px; white-space: normal; text-align: center; }

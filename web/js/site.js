@@ -503,8 +503,34 @@
           + (!st.cat && !st.whole ? '\nInmueble: ' + TIPO_L[st.tipo] + ' · ' + SIZES[st.size] + ' (elegido a mano, pendiente de confirmar con el Catastro)' : '')
           + (st.cat ? '\nInmueble: ' + st.cat.uso + (st.cat.lbl !== 'Inmueble' ? ' · ' + st.cat.lbl : '') + ' · ' + fm(st.cat.sfc) + ' m² según el Catastro' + (st.extra ? ' + ' + fm(st.extra) + ' m² indicados por el cliente (sótano, altillo o ampliación) = ' + fm(m2Tot()) + ' m²' : '') + (st.cat.cadr ? '\nEn el Catastro figura como: ' + st.cat.cadr : '') + '\nRef. catastral: ' + st.cat.ref : '');
         send.href = 'https://wa.me/34634323162?text=' + encodeURIComponent(txt); send.removeAttribute('aria-disabled');
-      } else { send.href = 'https://wa.me/34634323162'; send.setAttribute('aria-disabled', 'true'); if (pk) send.textContent = 'Busca tu inmueble arriba'; }
+        send.classList.remove('need'); delete send.dataset.go; send.target = '_blank';
+      } else {
+        /* 20/12 (comentario de Julien): el botón ya no queda gris y muerto; lleva al paso que falta */
+        send.removeAttribute('aria-disabled'); send.classList.add('need'); send.removeAttribute('target');
+        if (!st.loc) { send.dataset.go = '1'; send.href = '#tu-inmueble'; send.textContent = 'Falta la dirección · Escríbela ↑'; }
+        else { send.dataset.go = '2'; send.href = '#paso-2'; send.textContent = 'Elige un pack ↑'; }
+      }
+      /* Pasos: ✓ en el 1 cuando el inmueble está elegido y en el 2 cuando hay pack */
+      var done1 = !!st.loc && (!!st.cat || !!st.whole || st.manual);
+      var s1 = $('#st1'); if (s1) { s1.classList.toggle('done', done1); $('i', s1).textContent = done1 ? '✓' : '1'; }
+      var s2 = $('#st2'); if (s2) { s2.classList.toggle('done', !!pk); $('i', s2).textContent = pk ? '✓' : '2'; }
+      var tb = $('#tu-inmueble'); if (tb) tb.classList.toggle('done', done1);
+      var oi = $('#o-inm');
+      if (oi) {
+        var inm = !st.loc ? '' : st.loc.label + (st.cat && st.cat.lbl !== 'Inmueble' ? ' · ' + st.cat.lbl : '') + (st.cat ? ' · ' + fm(m2Tot()) + ' m²' : st.whole ? ' · edificio completo' : '');
+        oi.hidden = !inm; oi.textContent = inm ? '✓ ' + inm : '';
+      }
     }
+    var oSend = $('#o-send');
+    if (oSend) oSend.addEventListener('click', function (e) {
+      var go = oSend.dataset.go; if (!go) return;
+      e.preventDefault();
+      if (go === '1') {
+        var box = $('#tu-inmueble'), q = $('#loc-q');
+        if (q) q.focus({ preventScroll: true });   /* en el móvil abre el teclado */
+        if (box) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); setTimeout(function () { box.classList.remove('flash'); }, 2200); }
+      } else { var p2 = $('#paso-2'); if (p2) p2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    });
     /* ---------- Ubicación: el municipio se saca de la posición (sin mapa a la vista) ---------- */
     var MAP = null;
     var toKm = IBSPRICE.toKm;
@@ -761,7 +787,7 @@
     });
     if (catRes) {
       catRes.addEventListener('click', function (e) {
-        if (e.target.closest('.cat-go')) $('#pk-ctx').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (e.target.closest('.cat-go')) ($('#paso-2') || $('#pk-ctx')).scrollIntoView({ behavior: 'smooth', block: 'start' });
         if (e.target.closest('.cat-xbtn')) { st.xOpen = !st.xOpen; render(); if (st.xOpen) { var xi = $('#cat-x'); if (xi) xi.focus(); } return; }
         var ct = e.target.closest('[data-ctipo]'); if (ct) { st.tipo = ct.dataset.ctipo; render(); return; }
         var w = e.target.closest('[data-w]');
