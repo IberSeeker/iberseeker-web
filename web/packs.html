@@ -22,8 +22,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/cormorant-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=49">
-<script src="/js/site.js?v=47" defer></script>
+<link rel="stylesheet" href="/css/site.css?v=50">
+<script src="/js/site.js?v=48" defer></script>
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"href_matches":"/"},"eagerness":"moderate"}]}</script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -80,13 +80,12 @@
   <div class="wrap phead">
     <span class="eyebrow">Packs y precios · Particulares y agencias</span>
     <h1>Precio cerrado, <em>sin sorpresas.</em></h1>
-    <p class="lead">Elige un pack, añade los extras que necesites y envíanos el pedido por WhatsApp.</p>
+    <p class="lead">Cuatro pasos y tu pedido llega por WhatsApp.</p>
   </div>
   <div class="wrap" style="padding-bottom: 96px">
     <div class="home-q ti step1" id="tu-inmueble">
       <div class="ti-head">
-        <span class="step" id="st1"><i>1</i>Paso 1</span>
-        <h2 class="ti-h">Busca tu inmueble</h2>
+        <h2 class="ti-h step-t"><span class="step" id="st1"><i>1</i></span>Busca tu inmueble</h2>
         <p class="ti-sub">Escribe la calle y el número, y después elige planta y puerta. Los metros los da el Catastro, así tu precio es exacto.</p>
       </div>
       <div class="loc-search">
@@ -127,7 +126,7 @@
       </div>
       <p class="loc-note">Direcciones: <a href="https://www.cartociudad.es" target="_blank" rel="noopener">CartoCiudad</a> · © Instituto Geográfico Nacional. Superficies: <a href="https://www.sedecatastro.gob.es" target="_blank" rel="noopener">Dirección General del Catastro</a>. Solo las usamos para calcular tu precio.</p>
     </div>
-    <div class="step-h" id="paso-2"><span class="step" id="st2"><i>2</i>Paso 2</span><h2 class="ti-h">Elige tu pack</h2></div>
+    <div class="step-h" id="paso-2"><h2 class="ti-h step-t"><span class="step" id="st2"><i>2</i></span>Elige tu pack</h2></div>
     <p class="pk-ctx" id="pk-ctx" aria-live="polite">Precios desde, en Madrid capital. Busca tu inmueble arriba para ver tu precio cerrado.</p>
     <div class="pk-layout">
       <div>
@@ -161,7 +160,7 @@
           </div>
         </div>
 
-        <div class="extras-h step-h"><span class="step"><i>3</i>Paso 3</span><h2 class="ti-h">Añade extras <small>opcional</small></h2><p class="ti-sub">Se añaden al pack que elijas.</p></div>
+        <div class="extras-h step-h"><h2 class="ti-h step-t"><span class="step"><i>3</i></span>Añade extras <small>opcional</small></h2><p class="ti-sub">Se añaden al pack que elijas.</p></div>
         <ul class="extras" id="extras-list"></ul>
 
         <div class="cond">
@@ -169,7 +168,7 @@
         </div>
       </div>
       <aside class="order" id="order" aria-live="polite">
-        <span class="step" id="st4"><i>4</i>Paso 4 · Tu pedido</span>
+        <span class="step" id="st4"><i>4</i>Tu pedido</span>
         <h3 id="o-title">Elige un pack</h3>
         <p class="o-inm" id="o-inm" hidden></p>
         <ul id="o-lines"></ul>
@@ -218,6 +217,10 @@
   </div>
 </footer>
 
+<div class="obar" id="obar" inert>
+  <button type="button" class="obar-t" id="obar-t" aria-label="Ver tu pedido"><small>Tu pedido</small><b id="obar-total"></b></button>
+  <a class="btn gold" id="obar-send" href="https://wa.me/34634323162" target="_blank" rel="noopener">Pedir por WhatsApp</a>
+</div>
 <div class="mbar" id="mbar">
   <a class="btn gold" href="/contacto">Pedir presupuesto</a>
   <a class="btn alt" href="/packs">Packs</a>

@@ -1018,3 +1018,20 @@ main { padding-top: 0; }
 .order .step { margin-bottom: -2px; }
 .o-inm { margin: -6px 0 0; font-size: 14px; line-height: 1.45; color: var(--green); }
 .order .btn.need { background: transparent; color: var(--green); border-color: var(--green); padding-left: 18px; padding-right: 18px; white-space: normal; text-align: center; }
+/* 20/12 (2): número en círculo junto al título, sin la palabra «Paso» */
+.step { font-family: var(--sans); }
+.step-t { display: flex; align-items: center; gap: 12px; }
+.step-t .step i { width: 30px; height: 30px; font-size: 14px; }
+.step-t small { margin-left: 0; }
+/* Barra fija «Tu pedido» en el móvil: sale al elegir pack y se esconde al llegar al pedido */
+.obar { position: fixed; z-index: 55; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 10px var(--gr) calc(env(safe-area-inset-bottom, 0px) + 10px) var(--gl); background: var(--ivory); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(19, 36, 30, .06); transform: translateY(110%); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+.obar.on { transform: none; }
+.obar-t { display: grid; justify-items: start; gap: 1px; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; line-height: 1.15; min-width: 0; }
+.obar-t small { font-size: 10px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.obar-t b { font-family: var(--display); font-weight: 500; font-size: 24px; color: var(--green); white-space: nowrap; }
+.obar-t b span { font-family: var(--sans); font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.obar .btn { margin-left: auto; padding: 12px 16px; font-size: 13.5px; }
+.obar .btn.need { background: transparent; color: var(--green); border-color: var(--green); }
+@media (min-width: 960px) { .obar { display: none; } }
+.extras .xp { white-space: nowrap; display: inline-block; }
+.obar-t b .dd { margin: 0 4px 0 0; }

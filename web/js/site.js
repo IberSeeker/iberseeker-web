@@ -389,6 +389,7 @@
       { id: 'cert', n: 'Certificado energético', p: [99, 119, 139, 159, 179], u: '', d: 'Técnico colegiado y registro oficial.', one: true }
     ];
     var st = { pack: null, size: 0, q: {}, tipo: 'piso', loc: null, cat: null, whole: null, manual: false, extra: 0, xOpen: false };
+    var obarWant = false;   /* barra «Tu pedido» del móvil */
     /* 14/12: metros que no salen en el Catastro (sótano, altillo, ampliación), indicados por el cliente: se suman para el tramo de precio */
     var m2Tot = function () { return st.cat ? st.cat.sfc + (st.extra || 0) : 0; };
     var keepCat = false;
@@ -520,17 +521,39 @@
         var inm = !st.loc ? '' : st.loc.label + (st.cat && st.cat.lbl !== 'Inmueble' ? ' · ' + st.cat.lbl : '') + (st.cat ? ' · ' + fm(m2Tot()) + ' m²' : st.whole ? ' · edificio completo' : '');
         oi.hidden = !inm; oi.textContent = inm ? '✓ ' + inm : '';
       }
+      /* 20/12: barra fija «Tu pedido» en el móvil (sale al elegir pack; misma acción que el botón del pedido) */
+      var ob = $('#obar');
+      if (ob) {
+        if (pk) $('#obar-total').innerHTML = consult() ? 'A consultar' : (st.loc ? '' : '<span class="dd">desde</span>') + eur(total) + '<span>+ IVA</span>';
+        var obs = $('#obar-send');
+        obs.className = send.className; obs.href = send.href;
+        obs.textContent = send.dataset.go === '1' ? 'Falta la dirección ↑' : send.textContent;
+        if (send.dataset.go) { obs.dataset.go = send.dataset.go; obs.removeAttribute('target'); } else { delete obs.dataset.go; obs.target = '_blank'; }
+        obarWant = !!pk; syncBar();
+      }
     }
-    var oSend = $('#o-send');
-    if (oSend) oSend.addEventListener('click', function (e) {
-      var go = oSend.dataset.go; if (!go) return;
-      e.preventDefault();
+    function syncBar() {
+      var ob = $('#obar'), ord = $('#order'); if (!ob || !ord) return;
+      var ae = document.activeElement, typing = !!ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);   /* mientras se escribe, no tapa las sugerencias */
+      var on = obarWant && !typing && window.innerWidth < 960 && ord.getBoundingClientRect().top > window.innerHeight - 40;   /* se esconde al llegar a «Tu pedido» */
+      ob.classList.toggle('on', on); if (on) ob.removeAttribute('inert'); else ob.setAttribute('inert', '');
+    }
+    window.addEventListener('scroll', syncBar, { passive: true });
+    window.addEventListener('resize', syncBar);
+    document.addEventListener('focusin', syncBar); document.addEventListener('focusout', function () { setTimeout(syncBar, 0); });
+    function goStep(go) {
       if (go === '1') {
         var box = $('#tu-inmueble'), q = $('#loc-q');
         if (q) q.focus({ preventScroll: true });   /* en el móvil abre el teclado */
         if (box) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); setTimeout(function () { box.classList.remove('flash'); }, 2200); }
       } else { var p2 = $('#paso-2'); if (p2) p2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    });
+    }
+    var oSend = $('#o-send');
+    if (oSend) oSend.addEventListener('click', function (e) { if (oSend.dataset.go) { e.preventDefault(); goStep(oSend.dataset.go); } });
+    var obSend = $('#obar-send');
+    if (obSend) obSend.addEventListener('click', function (e) { if (obSend.dataset.go) { e.preventDefault(); goStep(obSend.dataset.go); } });
+    var obT = $('#obar-t');
+    if (obT) obT.addEventListener('click', function () { $('#order').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     /* ---------- Ubicación: el municipio se saca de la posición (sin mapa a la vista) ---------- */
     var MAP = null;
     var toKm = IBSPRICE.toKm;
