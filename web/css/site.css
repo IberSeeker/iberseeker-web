@@ -288,7 +288,7 @@ main { padding-top: 0; }
 .fines li:nth-child(2) { border-left-color: #e4672c; }
 .fines li:nth-child(3) { border-left-color: #d13a2c; }
 .more .src { margin: 8px 0 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.5; font-style: italic; color: var(--muted); max-width: none; }
-@media (min-width: 960px) { .svc-cee { align-items: start; } .svc-cee .cee, .svc-cee .cee-doc { position: sticky; top: calc(var(--hh) + 84px); } }
+@media (min-width: 960px) { .svc-cee { align-items: start; } .svc-cee .cee, .svc-cee .cee-doc { position: sticky; top: calc(var(--hh) + 84px); } .svc-cee .cee-doc { width: 100%; max-width: 470px; justify-self: center; } }
 .ways .v small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
 .plan-panel { aspect-ratio: 16 / 10; border-radius: 4px; background: var(--card); border: 1px solid var(--line); display: grid; place-items: center; padding: 6% 7%; color: var(--green); }
 .plan-panel svg { width: 100%; height: auto; overflow: visible; }
