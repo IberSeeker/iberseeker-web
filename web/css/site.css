@@ -1050,6 +1050,7 @@ main { padding-top: 0; }
 .tour3d.big { aspect-ratio: 16 / 9; }
 .tour3d img, .tour3d iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .svc .media.tour3d img, .tour3d img { object-fit: contain; }
+.tour3d.big img { object-fit: cover; }
 .tour3d .t3-go { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 .tour3d.on img, .tour3d.on .t3-go, .tour3d.on .spec { display: none; }
 @media (max-width: 699px) { .tour3d, .tour3d.big { aspect-ratio: 4 / 3; } }
