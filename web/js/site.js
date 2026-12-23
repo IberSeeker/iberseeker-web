@@ -384,8 +384,8 @@
       { id: 'dron', n: 'Dron exterior', p: [149, 169, 189, 209, 229], u: '', d: 'Fotos aéreas y vídeo aéreo del exterior y el entorno.', one: true },
       { id: 'd360', n: 'Dron 360', p: 249, u: '', d: 'Un plano secuencia por escalera, patio o azotea.', one: true },
       { id: 'fpvint', n: 'Vuelo FPV interior', soon: true, d: 'Un recorrido completo por dentro de la vivienda, sin cortes.' },
-      { id: 'combo', n: 'Tour virtual 3D + plano 2D', p: [138, 153, 168, 183, 198], u: '', d: 'Los dos juntos y ahorras 10 €. El tour incluye 3 meses online.', one: true },
-      { id: 'tour', n: 'Tour virtual 3D', p: [99, 114, 129, 144, 159], u: '', d: 'Recorrido 3D. Incluye 3 meses online; si sigue en venta, lo mantenemos activo.', one: true },
+      { id: 'combo', n: 'Tour virtual 3D + plano 2D', p: [138, 153, 168, 183, 198], u: '', d: 'Los dos juntos y ahorras 10 €. El tour incluye 3 meses online. <button type="button" class="tour-ej" data-tour-ej>Ver ejemplo</button>', one: true },
+      { id: 'tour', n: 'Tour virtual 3D', p: [99, 114, 129, 144, 159], u: '', d: 'Recorrido 3D. Incluye 3 meses online; si sigue en venta, lo mantenemos activo. <button type="button" class="tour-ej" data-tour-ej>Ver ejemplo</button>', one: true },
       { id: 'plano', n: 'Plano 2D', p: 49, u: '', d: 'Plano de planta con medidas.', one: true },
       { id: 'cert', n: 'Certificado energético', p: [99, 119, 139, 159, 179], u: '', d: 'Técnico colegiado y registro oficial.', one: true }
     ];
@@ -940,6 +940,63 @@
     $('#cform').addEventListener('submit', function (e) { e.preventDefault(); });
     fupd();
   }
+
+  /* ---------- Tour virtual 3D (Matterport) ----------
+     El tour no se carga hasta que se toca el botón: la página no pesa más y, en el móvil, el dedo sigue desplazando la página
+     en vez de girar la maqueta. title=0 y brand=0 esconden el nombre del espacio y el panel «Presentado por». */
+  var T3D_DEMO = 'https://my.matterport.com/show/?m=Qmcpzduu5Ft&play=1&title=0&brand=0';
+  function t3dFrame(src, title) {
+    var f = document.createElement('iframe');
+    f.src = src; f.title = title || 'Tour virtual 3D';
+    f.setAttribute('allow', 'fullscreen; xr-spatial-tracking; web-share');
+    f.setAttribute('allowfullscreen', '');
+    return f;
+  }
+  $$('[data-tour3d]').forEach(function (box) {
+    var go = $('.t3-go', box);
+    if (!go) return;
+    go.addEventListener('click', function () {
+      if (box.classList.contains('on')) return;
+      box.appendChild(t3dFrame(box.dataset.tour3d, box.dataset.title));
+      box.classList.add('on');
+    });
+  });
+  /* «Ver ejemplo» (Packs): abre el tour en una ventana encima de la página. Se escucha en captura para que el clic
+     no seleccione también el pack de la tarjeta. */
+  var tmod = null, tmodBack = null;
+  function tmodClose() {
+    if (!tmod || tmod.hidden) return;
+    tmod.hidden = true; document.body.style.overflow = '';
+    var f = $('iframe', tmod); if (f) f.remove();
+    if (tmodBack) tmodBack.focus();
+  }
+  function tmodOpen(from) {
+    if (!tmod) {
+      tmod = document.createElement('div');
+      tmod.className = 'tmod'; tmod.hidden = true;
+      tmod.setAttribute('role', 'dialog'); tmod.setAttribute('aria-modal', 'true'); tmod.setAttribute('aria-label', 'Tour virtual 3D de ejemplo');
+      tmod.innerHTML = '<div class="tmod-in"><div class="tmod-f"></div><p class="tmod-n">Piso real en Madrid. Con «Ocultar mobiliario», en la barra inferior, lo ves vacío.</p></div><button type="button" class="tmod-x" aria-label="Cerrar">×</button>';
+      document.body.appendChild(tmod);
+      $('.tmod-x', tmod).addEventListener('click', tmodClose);
+      tmod.addEventListener('click', function (e) { if (e.target === tmod) tmodClose(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') tmodClose(); });
+    }
+    tmodBack = from || null;
+    $('.tmod-f', tmod).appendChild(t3dFrame(T3D_DEMO, 'Tour virtual 3D de ejemplo'));
+    tmod.hidden = false; document.body.style.overflow = 'hidden';
+    $('.tmod-x', tmod).focus();
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tour-ej]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation(); tmodOpen(b);
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var b = e.target.closest && e.target.closest('[data-tour-ej]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation(); tmodOpen(b);
+  }, true);
 
   /* ---------- Visor de fotos ---------- */
   if (document.getElementById('lb')) {

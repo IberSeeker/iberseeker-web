@@ -596,7 +596,7 @@ main { padding-top: 0; }
   .stats .n { font-size: clamp(28px, 2.5vw, 40px); }
   .doors { grid-template-columns: 1fr 1fr; gap: 18px; }
   .door .in { left: 34px; right: 34px; bottom: 34px; }
-  .feat { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); overflow: visible; margin: 0; padding: 0; gap: 18px; }
+  .feat { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); overflow: visible; margin: 0; padding: 0; gap: 18px; }
   .fcard .m { aspect-ratio: 3 / 4; }
   .logos { gap: 40px 96px; }
   .logos .l-nomade { height: 64px; }
@@ -1043,3 +1043,30 @@ main { padding-top: 0; }
 /* Barra del móvil sin pack (paso 1 hecho): un solo botón a todo el ancho */
 .obar.solo .obar-t { display: none; }
 .obar.solo .btn { margin-left: 0; flex: 1; }
+
+/* ---------- Tour virtual 3D (Matterport): portada + botón; el tour se carga al tocarlo ---------- */
+.tour3d { position: relative; aspect-ratio: 16 / 10; border-radius: 4px; overflow: hidden; background: #141517; }
+.svc .media.tour3d { background: #141517; }
+.tour3d.big { aspect-ratio: 16 / 9; }
+.tour3d img, .tour3d iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.svc .media.tour3d img, .tour3d img { object-fit: contain; }
+.tour3d .t3-go { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.tour3d.on img, .tour3d.on .t3-go, .tour3d.on .spec { display: none; }
+@media (max-width: 699px) { .tour3d, .tour3d.big { aspect-ratio: 4 / 3; } }
+/* Tarjeta del Inicio: la maqueta amueblada se funde con la vacía */
+.fcard .m.fade2 { position: relative; background: #141517; }
+.fcard .m.fade2 img { position: absolute; inset: 0; }
+.fcard .m.fade2 .b { opacity: 0; }
+.js .fcard .m.fade2 .b { animation: fade2 8s ease-in-out infinite; }
+@keyframes fade2 { 0%, 30% { opacity: 0; } 45%, 80% { opacity: 1; } 95%, 100% { opacity: 0; } }
+/* «Ver ejemplo» en Packs y su ventana */
+.tour-ej { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--green); background: none; border: 0; padding: 0; margin-left: 4px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tour-ej:hover { color: var(--gold); }
+.tmod { position: fixed; inset: 0; z-index: 120; background: rgba(8, 20, 16, .92); display: grid; place-items: center; padding: calc(env(safe-area-inset-top, 0px) + 64px) var(--gr) calc(env(safe-area-inset-bottom, 0px) + 24px) var(--gl); }
+.tmod[hidden] { display: none; }
+.tmod-in { width: min(100%, 1100px); display: grid; gap: 10px; }
+.tmod-f { position: relative; aspect-ratio: 16 / 10; max-height: calc(100vh - 150px); border-radius: 4px; overflow: hidden; background: #141517; }
+.tmod-f iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.tmod-n { color: rgba(250,248,243,.8); font-size: 13px; text-align: center; }
+.tmod-x { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: var(--gr); width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(250,248,243,.35); background: rgba(11,42,35,.6); color: var(--ivory); font-size: 24px; cursor: pointer; display: grid; place-items: center; }
+@media (max-width: 699px) { .tmod-f { aspect-ratio: 3 / 4; } }
